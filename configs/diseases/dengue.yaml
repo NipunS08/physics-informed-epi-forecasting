@@ -43,7 +43,8 @@ observation:
   reporting_rate: rho
 data:
   loader: opendengue
-  countries: [BRA, MEX, IND]            # IND has no weekly national data; see §7.1 and Q-2
+  countries: [BRA, COL, PER, MEX]       # Q-2 (2026-12-11): BRA/COL/PER are the all-three set; MEX kept
+                                         # as a gappy extra series (46% missing); IND has no weekly data
   start: 2014-01-06
   end: null
   loader_options: { release: "V1.4", temporal_resolution: Week, case_definition_priority: [Total, Probable, Confirmed] }

@@ -30,7 +30,7 @@ observation:
   reporting_rate: rho
 data:
   loader: owid_covid
-  countries: [BRA, IND, MEX, USA, CAN, RUS, CHN]   # finalized after coverage report (1.14)
+  countries: [BRA, COL, PER, IND, MEX, USA, CAN, RUS, CHN]   # finalized after coverage report (1.14)
   start: 2020-03-02        # first ISO Monday of March 2020
   end: null
   loader_options: { target_column: new_cases }

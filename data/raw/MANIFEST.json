@@ -37,6 +37,15 @@
       "url": "https://xmart-api-public.who.int/FLUMART/VIW_FNT?%24format=csv&%24filter=COUNTRY_CODE+eq+%27CHN%27&%24select=COUNTRY_CODE%2CISO_WEEKSTARTDATE%2CISO_YEAR%2CISO_WEEK%2CORIGIN_SOURCE%2CSPEC_PROCESSED_NB%2CINF_ALL%2CINF_A%2CINF_B"
     },
     {
+      "key": "flunet/COL",
+      "n_bytes": 83985,
+      "relpath": "flunet/2026-12-11/COL.csv",
+      "retrieved_at": "2026-12-11T08:56:03Z",
+      "sha256": "6b3db1ddc56fefde5bf9e89723855eb79aeb2763c33d62bc9c9637b9d5bfdef6",
+      "source_version": null,
+      "url": "https://xmart-api-public.who.int/FLUMART/VIW_FNT?%24format=csv&%24filter=COUNTRY_CODE+eq+%27COL%27&%24select=COUNTRY_CODE%2CISO_WEEKSTARTDATE%2CISO_YEAR%2CISO_WEEK%2CORIGIN_SOURCE%2CSPEC_PROCESSED_NB%2CINF_ALL%2CINF_A%2CINF_B"
+    },
+    {
       "key": "flunet/IND",
       "n_bytes": 69282,
       "relpath": "flunet/2026-12-11/IND.csv",
@@ -53,6 +62,15 @@
       "sha256": "59a780ada1d7481043bd9a1ec786447c9fdd86f127c9d9ab15d53e108400040c",
       "source_version": null,
       "url": "https://xmart-api-public.who.int/FLUMART/VIW_FNT?%24format=csv&%24filter=COUNTRY_CODE+eq+%27MEX%27&%24select=COUNTRY_CODE%2CISO_WEEKSTARTDATE%2CISO_YEAR%2CISO_WEEK%2CORIGIN_SOURCE%2CSPEC_PROCESSED_NB%2CINF_ALL%2CINF_A%2CINF_B"
+    },
+    {
+      "key": "flunet/PER",
+      "n_bytes": 72455,
+      "relpath": "flunet/2026-12-11/PER.csv",
+      "retrieved_at": "2026-12-11T08:56:04Z",
+      "sha256": "611935e41980ca1ba63196d48af1216a114562baacaec93e54944ee133f6bf7c",
+      "source_version": null,
+      "url": "https://xmart-api-public.who.int/FLUMART/VIW_FNT?%24format=csv&%24filter=COUNTRY_CODE+eq+%27PER%27&%24select=COUNTRY_CODE%2CISO_WEEKSTARTDATE%2CISO_YEAR%2CISO_WEEK%2CORIGIN_SOURCE%2CSPEC_PROCESSED_NB%2CINF_ALL%2CINF_A%2CINF_B"
     },
     {
       "key": "flunet/RUS",
@@ -91,6 +109,15 @@
       "url": "https://catalog.ourworldindata.org/garden/covid/latest/compact/compact.csv"
     },
     {
+      "key": "weather/-12.05_-77.04",
+      "n_bytes": 142558,
+      "relpath": "weather/2026-12-11/-12.05_-77.04.json",
+      "retrieved_at": "2026-12-11T08:56:10Z",
+      "sha256": "920cf9f97f14300517c3979482bc138770fd416c86052016f0bc22c796849001",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-12.05&longitude=-77.04&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
+    },
+    {
       "key": "weather/-15.79_-47.88",
       "n_bytes": 143304,
       "relpath": "weather/2026-12-11/-15.79_-47.88.json",
@@ -98,6 +125,15 @@
       "sha256": "e3dc5f0ffe79e8e9399fabf45c325e5601e6bbf8a2c42433c1290cc0db32b2c8",
       "source_version": null,
       "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-15.79&longitude=-47.88&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
+    },
+    {
+      "key": "weather/-16.41_-71.54",
+      "n_bytes": 142826,
+      "relpath": "weather/2026-12-11/-16.41_-71.54.json",
+      "retrieved_at": "2026-12-11T08:56:10Z",
+      "sha256": "0379b7b172cff118124d2836357c213d639f3293fc1309b87b2ab0a0ee176c47",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-16.41&longitude=-71.54&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
     },
     {
       "key": "weather/-19.92_-43.94",
@@ -136,6 +172,15 @@
       "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-3.12&longitude=-60.02&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
     },
     {
+      "key": "weather/-3.75_-73.25",
+      "n_bytes": 144294,
+      "relpath": "weather/2026-12-11/-3.75_-73.25.json",
+      "retrieved_at": "2026-12-11T08:56:59Z",
+      "sha256": "469a055c48768eed13ca847390d7a4e893fc9bebc094ed8b6e16c6338d3c1891",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-3.75&longitude=-73.25&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
+    },
+    {
       "key": "weather/-30.03_-51.23",
       "n_bytes": 143248,
       "relpath": "weather/2026-12-11/-30.03_-51.23.json",
@@ -145,6 +190,24 @@
       "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-30.03&longitude=-51.23&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
     },
     {
+      "key": "weather/-5.19_-80.63",
+      "n_bytes": 142697,
+      "relpath": "weather/2026-12-11/-5.19_-80.63.json",
+      "retrieved_at": "2026-12-11T08:56:58Z",
+      "sha256": "8b58b69924ddcab4a406476ffda29d61f4ba116580e53f9036d2cd1666843963",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-5.19&longitude=-80.63&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
+    },
+    {
+      "key": "weather/-6.77_-79.84",
+      "n_bytes": 142608,
+      "relpath": "weather/2026-12-11/-6.77_-79.84.json",
+      "retrieved_at": "2026-12-11T08:56:57Z",
+      "sha256": "5cbf5d2e95d6f1520514f055b17c69573b2ea60dd2223a8bd92124b39a74793e",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-6.77&longitude=-79.84&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
+    },
+    {
       "key": "weather/-8.05_-34.88",
       "n_bytes": 142925,
       "relpath": "weather/2026-12-11/-8.05_-34.88.json",
@@ -152,6 +215,33 @@
       "sha256": "8f379d11092fd7de9aaaefc32f188149fb76b7956d624e55feac1b8377e99549",
       "source_version": null,
       "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-8.05&longitude=-34.88&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
+    },
+    {
+      "key": "weather/-8.11_-79.03",
+      "n_bytes": 142583,
+      "relpath": "weather/2026-12-11/-8.11_-79.03.json",
+      "retrieved_at": "2026-12-11T08:56:55Z",
+      "sha256": "42355bb15afeaff3ad6cff98443adced55d9e7a83ba9148aadb30c35867b8503",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-8.11&longitude=-79.03&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
+    },
+    {
+      "key": "weather/10.39_-75.48",
+      "n_bytes": 143245,
+      "relpath": "weather/2026-12-11/10.39_-75.48.json",
+      "retrieved_at": "2026-12-11T08:56:09Z",
+      "sha256": "6d2a403de05ac44c02529f45d9fca5f23dd5149b838c0754a8417f9915720ad2",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=10.39&longitude=-75.48&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
+    },
+    {
+      "key": "weather/10.97_-74.80",
+      "n_bytes": 143468,
+      "relpath": "weather/2026-12-11/10.97_-74.80.json",
+      "retrieved_at": "2026-12-11T08:56:07Z",
+      "sha256": "0a662987333ac56a90db70aea8e6c22881ccbc91f4845e3520e2b5116f67da4c",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=10.97&longitude=-74.80&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
     },
     {
       "key": "weather/12.97_77.59",
@@ -316,6 +406,15 @@
       "url": "https://archive-api.open-meteo.com/v1/archive?latitude=29.76&longitude=-95.37&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
     },
     {
+      "key": "weather/3.45_-76.53",
+      "n_bytes": 144414,
+      "relpath": "weather/2026-12-11/3.45_-76.53.json",
+      "retrieved_at": "2026-12-11T08:56:07Z",
+      "sha256": "7247d2dadc4de071e376dea94cd1b2693a89b0d8751b175c8e561c1b0a9b7bcb",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=3.45&longitude=-76.53&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
+    },
+    {
       "key": "weather/30.57_104.07",
       "n_bytes": 141705,
       "relpath": "weather/2026-12-11/30.57_104.07.json",
@@ -377,6 +476,15 @@
       "sha256": "803d036d9fe90b58434050798d7cb1be9f24428b9098fbd4567fbc5b36c37a35",
       "source_version": null,
       "url": "https://archive-api.open-meteo.com/v1/archive?latitude=39.90&longitude=116.41&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
+    },
+    {
+      "key": "weather/4.71_-74.07",
+      "n_bytes": 143119,
+      "relpath": "weather/2026-12-11/4.71_-74.07.json",
+      "retrieved_at": "2026-12-11T08:56:05Z",
+      "sha256": "da76d7ba2a7d13c83a864a8307a76e61e09f9174a10f8a5e1babe464599511c5",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=4.71&longitude=-74.07&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
     },
     {
       "key": "weather/40.71_-74.01",
@@ -476,6 +584,24 @@
       "sha256": "b2d1aa0774efb1fb59e600b4b8cbd4c45feb1c485b657b7a834ab82b3e3331a9",
       "source_version": null,
       "url": "https://archive-api.open-meteo.com/v1/archive?latitude=59.93&longitude=30.36&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
+    },
+    {
+      "key": "weather/6.24_-75.58",
+      "n_bytes": 144171,
+      "relpath": "weather/2026-12-11/6.24_-75.58.json",
+      "retrieved_at": "2026-12-11T08:56:06Z",
+      "sha256": "ca78f3467c44e7d9793be6354eb14d2b74d093b7308a472b2ef1b7d1e054b90b",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=6.24&longitude=-75.58&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
+    },
+    {
+      "key": "weather/7.12_-73.12",
+      "n_bytes": 145726,
+      "relpath": "weather/2026-12-11/7.12_-73.12.json",
+      "retrieved_at": "2026-12-11T08:56:08Z",
+      "sha256": "36d4d75f61760609776692741a65c36e05bded023bf2016dce35b9feba38fcac",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=7.12&longitude=-73.12&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
     }
   ]
 }

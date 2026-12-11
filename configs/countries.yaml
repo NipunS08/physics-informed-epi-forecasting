@@ -81,3 +81,25 @@ countries:
       - { lat: 22.54, lon: 114.06, weight: 0.12 }    # Shenzhen
       - { lat: 30.57, lon: 104.07, weight: 0.09 }    # Chengdu
       - { lat: 30.59, lon: 114.31, weight: 0.08 }    # Wuhan
+  COL:
+    iso3: COL
+    name: Colombia
+    hemisphere: tropical
+    weather_points:
+      - { lat: 4.71,   lon: -74.07, weight: 0.49 }   # Bogotá
+      - { lat: 6.24,   lon: -75.58, weight: 0.18 }   # Medellín
+      - { lat: 3.45,   lon: -76.53, weight: 0.12 }   # Cali
+      - { lat: 10.97,  lon: -74.80, weight: 0.10 }   # Barranquilla
+      - { lat: 7.12,   lon: -73.12, weight: 0.06 }   # Bucaramanga
+      - { lat: 10.39,  lon: -75.48, weight: 0.05 }   # Cartagena
+  PER:
+    iso3: PER
+    name: Peru
+    hemisphere: tropical
+    weather_points:
+      - { lat: -12.05, lon: -77.04, weight: 0.74 }   # Lima
+      - { lat: -16.41, lon: -71.54, weight: 0.08 }   # Arequipa
+      - { lat: -8.11,  lon: -79.03, weight: 0.07 }   # Trujillo
+      - { lat: -6.77,  lon: -79.84, weight: 0.04 }   # Chiclayo
+      - { lat: -5.19,  lon: -80.63, weight: 0.035 }  # Piura
+      - { lat: -3.75,  lon: -73.25, weight: 0.035 }  # Iquitos

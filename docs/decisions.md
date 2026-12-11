@@ -35,7 +35,7 @@ Each entry: date · guide section · what the guide said · what was done · why
 ## 2026-12-11 · §1.8 invariant 7 / §1.10.b · FluNet weeks with more positives than tests
 - **Guide:** `denominator >= target` is a hard schema failure; FluNet `SPEC_PROCESSED_NB` becomes `denominator`.
 - **Done:** when a FluNet country-week has `INF_ALL > SPEC_PROCESSED_NB` after summing origin sources, the loader keeps the positives as `target`, sets that week's `denominator` to NaN, and counts it under `denominator_below_target` in the DropReport.
-- **Why:** the live snapshot of 2026-12-11 has 10 such weeks among the 7 configured countries (reporting inconsistencies at the source). Failing the whole build on them would block every refresh, and dropping the positives would lose the target. Only the inconsistent denominator is discarded, and it is counted, so nothing is silent (FR-22).
+- **Why:** the live snapshot of 2026-12-11 has 25 such weeks among the 9 configured countries (reporting inconsistencies at the source). Failing the whole build on them would block every refresh, and dropping the positives would lose the target. Only the inconsistent denominator is discarded, and it is counted, so nothing is silent (FR-22).
 
 ## 2026-12-11 · §1.13 `build_panel(today=None)` · what "today" means
 - **Guide:** `as_of` is `latest_complete_week(today)`; `today` is injectable for tests.
@@ -45,4 +45,23 @@ Each entry: date · guide section · what the guide said · what was done · why
 ## 2026-12-11 · §1.3 `load_all_diseases` keys
 - **Guide:** `load_all_diseases(names) -> dict[str, DiseaseConfig]`.
 - **Done:** the dict is keyed by each config's `disease` field. For `configs/diseases/<name>.yaml` this equals the name, so the default call is unchanged; it also lets the CLI accept YAML paths (`--diseases path/to/x.yaml`), which T-E2E-2/3 use.
+
+## 2026-12-11 · §7.1 / §1.14 / Q-2 · all-three country set
+- **Guide:** plan suggests Brazil, India and Mexico; Q-2 keeps India for COVID and flu and picks the third all-three country from the coverage report.
+- **Done:** all-three set is BRA, COL, PER (Nipun's choice from the shortlist). Mexico is kept for COVID, flu and dengue, but it does not qualify on dengue (46% missing). India is removed from `dengue.yaml`. COL and PER added to `countries.yaml` with 6 weather points each.
+- **Why:** India has no weekly dengue data and Mexico's dengue series fails the ≤20% missing rule; BRA, COL and PER have complete or nearly complete series for all three diseases.
+
+## Appendix A questions: status on 2026-12-11
+
+| ID | Status | Decision |
+|---|---|---|
+| Q-1 | Answered | Repo `physics-informed-epi-forecasting`, package `epiforecast` |
+| Q-2 | Answered (Nipun, 2026-12-11) | All-three set BRA, COL, PER; India kept for COVID and flu only; Mexico kept everywhere but does not qualify on dengue (see entry above and `docs/data_sources.md`) |
+| Q-3 | Answered | "30+ countries" counts countries in total across diseases. Step 1 configures 9; `reports/coverage_discovery.md` lists 227 / 107 / 34 usable countries for COVID / flu / dengue, so the target is reachable when configs grow in later steps |
+| Q-4 | Answered | Flu target = FluNet `INF_ALL` summed over origin sources; `SPEC_PROCESSED_NB` stored as `denominator`; sentinel-only available via `origin_sources` |
+| Q-5 | Answered | FluView loader built and tested; out of the default build (`extra_sources` opt-in) |
+| Q-6 | Answered | All available weeks loaded; Step 2/3 choose the window |
+| Q-7 | Answered | NaN stored where covariates end (e.g. India stringency after 2022-12-26); no filling |
+| Q-8 | Deferred to Step 4 | Experiment tracking choice; `config_hash` is the hook |
+| Q-9 | Deferred to Step 8 | Code and `MANIFEST.json` only are published for now |
 

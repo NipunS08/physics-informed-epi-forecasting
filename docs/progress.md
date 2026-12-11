@@ -47,8 +47,8 @@ Ticked items are done and verified by the named tests or files. Notes in *italic
 **M5 — Panel + coverage**
 - [x] 1.13 `build_panel` → `panel.parquet`, `covariates.parquet`, `populations.parquet`, `panel_metadata.json`
 - [x] 1.13 Byte-identical rebuild (T-REPRO-1)
-- [ ] 1.14 `reports/coverage.md` generated and committed; disease configs' `countries` updated *(waiting on Nipun's choice of the all-three set)*
-- [ ] 1.14 India dengue decision recorded (Q-2) *(pending the same choice)*
+- [x] 1.14 `reports/coverage.md` generated and committed; disease configs' `countries` updated *(all-three set BRA, COL, PER)*
+- [x] 1.14 India dengue decision recorded (Q-2) *(docs/data_sources.md, docs/decisions.md)*
 - [x] 1.15 CLI `build-data`, `coverage`, `show-model` with exit codes
 - [x] 1.15 README (install, data, test, add-a-disease, licenses)
 - [x] Benchmarks B-1, B-2, B-4 recorded in `docs/benchmarks.md`

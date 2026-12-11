@@ -32,7 +32,7 @@ observation:
   reporting_rate: rho
 data:
   loader: flunet
-  countries: [BRA, IND, MEX, USA, CAN, RUS, CHN]
+  countries: [BRA, COL, PER, IND, MEX, USA, CAN, RUS, CHN]
   start: 2010-01-04
   end: null
   loader_options: { target_column: INF_ALL, tests_column: SPEC_PROCESSED_NB, origin_sources: all }

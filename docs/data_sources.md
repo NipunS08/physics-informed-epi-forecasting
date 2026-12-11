@@ -53,7 +53,11 @@ dengue data and Mexico's dengue series is 46% missing, so neither qualifies for 
 all-three-diseases set at the default thresholds (≥104 usable weeks, ≤20% missing).
 19 countries qualify, all in Latin America. The final choice is recorded in the configs and below.
 
-<!-- Q2-DECISION -->
+**Decision (Nipun, 2026-12-11):** the all-three-diseases set is **Brazil, Colombia and Peru**.
+- COVID and flu: BRA, COL, PER, IND, MEX, USA, CAN, RUS, CHN (India and Mexico kept, as Q-2 says).
+- Dengue: BRA, COL, PER, plus MEX as an extra series that will need care with its gaps.
+- India is dropped from the dengue config because OpenDengue V1.4 has no weekly national records for it.
+- `reports/coverage.md` confirms BRA, COL and PER qualify; Mexico fails on dengue missingness only.
 
 ## Network smoke tests
 
