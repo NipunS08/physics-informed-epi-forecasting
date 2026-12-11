@@ -59,7 +59,7 @@ from epiforecast.config import load_disease_config
 from epiforecast.models import build_model
 
 model = build_model(load_disease_config("covid").model)
-y0 = model.initial_state({"E": 1e-4, "I": 1e-4})          # population fractions
+y0 = model.initial_state({"E": 1e-4, "I": 1e-4})  # population fractions
 sol = solve_ivp(model.rhs_numpy(), (0, 365), y0, method="LSODA")
 ```
 
