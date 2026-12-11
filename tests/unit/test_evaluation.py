@@ -366,8 +366,10 @@ def test_eval4_backtest_end_to_end(panel: pd.DataFrame, tmp_path: Path) -> None:
     assert (tmp_path / "figures" / "mase_by_horizon.png").is_file()
     assert (tmp_path / "summary_by_phase.csv").is_file()
     # same answer in parallel
-    fc2 = run_backtest(panel, cfg, fit_cfg, workers=2)
+    lines: list[str] = []
+    fc2 = run_backtest(panel, cfg, fit_cfg, workers=2, progress=lines.append)
     pd.testing.assert_frame_equal(fc, fc2)
+    assert len(lines) == len(plan_jobs(cfg)) and "jobs done" in lines[-1]
 
 
 def test_cli_backtest(panel: pd.DataFrame, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

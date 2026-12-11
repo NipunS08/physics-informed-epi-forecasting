@@ -201,7 +201,7 @@ def _backtest(args: argparse.Namespace) -> int:
     import pandas as pd
 
     from epiforecast.data.panel import read_observations
-    from epiforecast.evaluation.backtest import FORECAST_COLUMNS, run_backtest
+    from epiforecast.evaluation.backtest import FORECAST_COLUMNS, print_progress, run_backtest
     from epiforecast.evaluation.config import load_backtest_config
     from epiforecast.evaluation.report import evaluate, write_report
     from epiforecast.fitting.config import load_fitting_config
@@ -228,6 +228,7 @@ def _backtest(args: argparse.Namespace) -> int:
             diseases=args.diseases,
             countries=args.countries,
             workers=args.workers,
+            progress=print_progress,
         )
     scored = evaluate(fc, panel, cfg)
     scored.to_csv(raw_path, index=False, float_format="%.6g")

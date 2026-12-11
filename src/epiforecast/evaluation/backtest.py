@@ -12,8 +12,10 @@ Leakage rules (Step 3, see docs/decisions.md):
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
-from concurrent.futures import ProcessPoolExecutor
+import sys
+import time
+from collections.abc import Callable, Sequence
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 
 import numpy as np
@@ -182,8 +184,10 @@ def run_backtest(
     diseases: Sequence[str] | None = None,
     countries: Sequence[str] | None = None,
     workers: int = 1,
+    progress: Callable[[str], None] | None = None,
 ) -> pd.DataFrame:
-    """Point forecasts of every configured model at every origin, with observed values."""
+    """Point forecasts of every configured model at every origin, with observed values.
+    `progress`, if given, receives one line per finished job (e.g. ``print``)."""
     jobs = plan_jobs(cfg, diseases, countries)
     slices = {
         (str(d), str(loc)): g
@@ -191,11 +195,31 @@ def run_backtest(
     }
     empty = panel.iloc[0:0]
     tasks = [(j, slices.get((j.disease, j.location), empty), cfg, fit_cfg) for j in jobs]
+    t0 = time.monotonic()
+    done = 0
+
+    def _report(job: BacktestJob) -> None:
+        nonlocal done
+        done += 1
+        if progress is not None:
+            mins = (time.monotonic() - t0) / 60
+            progress(
+                f"[backtest] {done}/{len(jobs)} jobs done ({job.disease} {job.location}, "
+                f"{len(job.origins)} origins from {job.origins[0].date()}), {mins:.1f} min"
+            )
+
+    parts: list[pd.DataFrame] = [pd.DataFrame()] * len(tasks)
     if workers <= 1:
-        parts = [_run(t) for t in tasks]
+        for i, t in enumerate(tasks):
+            parts[i] = _run(t)
+            _report(t[0])
     else:
         with ProcessPoolExecutor(max_workers=workers) as pool:
-            parts = list(pool.map(_run, tasks))
+            futures = {pool.submit(_run, t): i for i, t in enumerate(tasks)}
+            for fut in as_completed(futures):
+                i = futures[fut]
+                parts[i] = fut.result()
+                _report(tasks[i][0])
     parts = [p for p in parts if len(p)]
     if not parts:
         return pd.DataFrame(columns=[*FORECAST_COLUMNS, "observed"])
@@ -204,6 +228,10 @@ def run_backtest(
     return fc.sort_values(["disease", "location", "model", "origin", "horizon"]).reset_index(
         drop=True
     )
+
+
+def print_progress(line: str) -> None:
+    print(line, file=sys.stderr, flush=True)
 
 
 def ok_history(panel: pd.DataFrame) -> pd.DataFrame:
