@@ -1,0 +1,24 @@
+# Legacy audit: `Covid-Spread-SIR-Modeling`
+
+Reference: [NipunS08/Covid-Spread-SIR-Modeling @ `b617b50e066a988ce1031af643703571844e1adf`](https://github.com/NipunS08/Covid-Spread-SIR-Modeling/tree/b617b50e066a988ce1031af643703571844e1adf)
+(last commit 2025-03-20). The original repository is read-only for this project and was not modified.
+
+Cell numbers are 0-indexed positions in `Covid_Spread_Modelling.ipynb`. "Owner" is the project step
+that fixes the item; "Verified by" is the test that proves the fix (Step 1 items) or the step that will.
+
+| ID | Problem | Minimal reproducer (notebook) | Severity | Owner | Fix in this repo | Verified by |
+|---|---|---|---|---|---|---|
+| L1 | Data URL points to the archived `owid/covid-19-data` `master` branch (frozen since 19 Aug 2024, unpinned). | cell 2: `pd.read_csv('https://raw.githubusercontent.com/owid/covid-19-data/master/public/data/cases_deaths/total_cases.csv')` | High | Step 1 | New source `catalog.ourworldindata.org/garden/covid/latest/compact/compact.csv`, snapshotted with SHA-256 in `data/raw/MANIFEST.json` (`data/cache.py`, `data/sources/owid_covid.py`) | T-CACHE-1…8, T-LOAD-OWID-1, T-REPRO-1 |
+| L2 | Daily index but weekly step values: differencing gives 6 zeros + 1 spike per week. | cells 2, 9 (`df.World.iloc[200:230]`) | High | Step 1 | Read `new_cases` and aggregate to ISO weeks (`data/weekly.py::daily_to_weekly`) | T-WEEK-6, T-LOAD-OWID-3 |
+| L3 | `get_daily_cases_from_cumulative` drops weeks with zero growth, so the index is irregular. | cell 9: `cumulative_cases[cumulative_cases.diff() > 0].diff()` | High | Step 1 | Gap-free weekly index with explicit `missing` rows (`finalize_observations`, schema invariant 9) | T-SCH-9, T-LOAD-OWID-1 |
+| L4 | Hard-coded, inconsistent populations (Brazil `200*10**5`; India 1.429e9 vs 1.411e9; China uses India's value). | cells 27, 41–47 | High | Step 1 | Population per country from OWID → `populations.parquet` and `population` column | T-LOAD-OWID-1 (population column), T-SCH-6 |
+| L5 | Units mixed: `recovery_days=2` used as weeks, docstring says days. | cells 23, 27, 41+ | High | Step 1 (+ Step 2) | Explicit `time_unit: day` in every config; weekly observations are sums of a daily counter (AD-5) | T-CFG-13, T-DYN-1, T-DYN-5 |
+| L6 | `calculate_sir` treats incidence as prevalence; `S = N − new_cases − recovered` → negative S. | cell 23 | High | Step 2 | Replaced by ODE fit with a cumulative-incidence counter | Step 2 (T-DYN-1 shows the machinery reproduces the analytic final size) |
+| L7 | `estimate_sir_parameters` divides index-aligned series (ΔS[t]/(S[t]·I[t]) instead of t−1) and mutates its input. | cell 29 | Medium | Step 2 | Replaced by `solve_ivp` + `least_squares` | Step 2 |
+| L8 | β on the absolute-count scale (~4e-8), not comparable across countries. | cells 29–34 | Medium | Step 1 | States are population fractions per group (AD-3, AD-5) | T-BLD-1, T-BLD-2 |
+| L9 | `separate_waves` pops from the list it iterates over, skipping elements. | cell 22 | Medium | Step 3 | Wave segmentation re-implemented for "results by wave phase" | Step 3 |
+| L10 | `filter_local_min_max`: `if prev_max_index:` false for 0; positional `Series.__getitem__` (FutureWarning); docstring default ≠ code; computed max list never returned. | cell 20 | Low | Step 3 | `filterwarnings = error::FutureWarning` in pytest already turns this class of bug into failures | Step 3 |
+| L11 | Forward-Euler with Δt = 1 week; unused `t`; docstring/initial-condition mismatch. | cell 34 | Medium | Step 2 | `solve_ivp` (LSODA) on the builder's `rhs_numpy` | Step 2 (B-2 shows a 3-year LSODA solve is fast) |
+| L12 | Wave thresholds hand-tuned per country (0.3, 0.8, 0.5, 0.25). | cells 42–47 | Low | Step 3 | One config-driven rule for all countries | Step 3 |
+| L13 | No dependency list, tests, seeds or version pins; Python version unknown. | repo | High | Step 1 | `pyproject.toml` + `uv.lock`, pytest suite, CI matrix (py3.11/3.12 × ubuntu/macos) | CI; `make test` |
+| L14 | ~400 lines of copy-pasted per-country blocks. | cells 41–47 | Medium | Step 1 | Config-driven loops over `data.countries` (`data/panel.py::build_panel`) | T-E2E-1 |
