@@ -139,3 +139,14 @@ def test_default_session_user_agent(tmp_path) -> None:
     c = RawCache(tmp_path)
     assert c.session.headers["User-Agent"] == USER_AGENT
     assert USER_AGENT.startswith("epiforecast/") and "@" not in USER_AGENT
+
+
+def test_retry_after_header_honoured(tmp_path) -> None:
+    responses = iter(
+        [FakeResponse(status_code=429, headers={"Retry-After": "42"}), FakeResponse(b"ok")]
+    )
+    sleeps: list[float] = []
+    s = FakeSession(lambda url, params: next(responses))
+    c = RawCache(tmp_path, session=s, sleep=sleeps.append, now=lambda: DAY1)
+    assert c.get("src/x", URL, filename="x.csv").read_bytes() == b"ok"
+    assert sleeps == [43.0]

@@ -63,7 +63,12 @@ def load_disease_config(name_or_path: str | Path) -> DiseaseConfig:
 def load_all_diseases(
     names: Sequence[str] = ("covid", "flu", "dengue"),
 ) -> dict[str, DiseaseConfig]:
-    return {n: load_disease_config(n) for n in names}
+    """Keyed by each config's `disease` field (equal to the name for configs/diseases/*.yaml)."""
+    cfgs = [load_disease_config(n) for n in names]
+    out = {c.disease: c for c in cfgs}
+    if len(out) != len(cfgs):
+        raise ConfigError(f"duplicate disease names in {list(names)}")
+    return out
 
 
 def load_countries(path: Path | None = None) -> CountryRegistry:

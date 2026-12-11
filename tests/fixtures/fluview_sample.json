@@ -1,0 +1,42 @@
+{
+ "epidata": [
+  {
+   "release_date": "2025-09-26",
+   "region": "nat",
+   "issue": 202538,
+   "epiweek": 202401,
+   "lag": 89,
+   "num_ili": 1000,
+   "num_patients": 20000,
+   "num_providers": 40,
+   "wili": 5.0,
+   "ili": 5.0
+  },
+  {
+   "release_date": "2025-09-26",
+   "region": "nat",
+   "issue": 202538,
+   "epiweek": 202402,
+   "lag": 88,
+   "num_ili": 800,
+   "num_patients": 19000,
+   "num_providers": 40,
+   "wili": 4.2,
+   "ili": 4.2
+  },
+  {
+   "release_date": "2025-09-26",
+   "region": "nat",
+   "issue": 202538,
+   "epiweek": 202404,
+   "lag": 86,
+   "num_ili": 700,
+   "num_patients": 18000,
+   "num_providers": 40,
+   "wili": 3.9,
+   "ili": 3.9
+  }
+ ],
+ "result": 1,
+ "message": "success"
+}

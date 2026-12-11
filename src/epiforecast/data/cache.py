@@ -27,6 +27,15 @@ log = get_logger(__name__)
 USER_AGENT = f"epiforecast/{__version__} (+research)"
 MANIFEST_NAME = "MANIFEST.json"
 _RETRY_STATUS = {429, 500, 502, 503, 504}
+MAX_RETRY_AFTER_S = 120.0
+
+
+def _retry_after(value: str | None) -> float | None:
+    """Seconds from a numeric Retry-After header (rate limits); None if absent or not numeric."""
+    try:
+        return float(value) + 1.0 if value is not None else None
+    except ValueError:
+        return None
 
 
 class CacheIntegrityError(RuntimeError):
@@ -89,6 +98,7 @@ class RawCache:
         self._now = now or (lambda: datetime.now(UTC))
         self.manifest_path = self.root / MANIFEST_NAME
         self._entries: dict[str, ManifestEntry] = self._read_manifest()
+        self.accessed: set[str] = set()  # keys returned by get() in this session
 
     # -- manifest -------------------------------------------------------------------------
     def _read_manifest(self) -> dict[str, ManifestEntry]:
@@ -136,6 +146,7 @@ class RawCache:
 
         Cache hit -> path (sha verified). Offline miss -> FileNotFoundError. A sha256 mismatch
         on an existing file -> CacheIntegrityError (never silently re-downloaded)."""
+        self.accessed.add(key)
         existing = self._entries.get(key)
         if existing is not None and not refresh:
             path = self.root / existing.relpath
@@ -170,13 +181,20 @@ class RawCache:
         part = dest.with_name(dest.name + ".part")
         attempts = len(self.backoff_s) + 1
         last_exc: Exception | None = None
+        retry_after: float | None = None
         for attempt in range(attempts):
             if attempt:
-                self._sleep(self.backoff_s[attempt - 1])
+                wait = self.backoff_s[attempt - 1]
+                if retry_after is not None:
+                    wait = max(wait, min(retry_after, MAX_RETRY_AFTER_S))
+                log.info("retrying %s in %.0f s (attempt %d/%d)", key, wait, attempt + 1, attempts)
+                self._sleep(wait)
+            retry_after = None
             try:
                 resp = self.session.get(url, params=params, stream=True, timeout=self.timeout_s)
                 if resp.status_code in _RETRY_STATUS:
                     last_exc = DownloadError(f"HTTP {resp.status_code} for {url}")
+                    retry_after = _retry_after(resp.headers.get("Retry-After"))
                     resp.close()
                     continue
                 resp.raise_for_status()

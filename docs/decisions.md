@@ -27,3 +27,22 @@ Each entry: date · guide section · what the guide said · what was done · why
 - **Done:** the number of dropped partial weeks is stored in `result.attrs["n_partial_weeks"]`; loaders copy it into their DropReport.
 - **Why:** keeps the binding signature while still reporting the count.
 
+## 2026-12-11 · §1.9 RawCache retries · Open-Meteo rate limits
+- **Guide:** 3 attempts with 1, 2, 4 s backoff on connection errors and HTTP 429/5xx; 0.2 s pause between uncached Open-Meteo calls (~50 calls "far below any limit").
+- **Done:** same retry schedule, but when a 429/5xx response carries a numeric `Retry-After` header the wait is `max(backoff, Retry-After + 1 s)`, capped at 120 s.
+- **Why:** checked live on 2026-12-11: Open-Meteo weights each request by its size. One 2010–2026 daily request for 2 variables counts as roughly 85 calls against a 600-calls-per-minute limit, so only about 7 weather points fit per minute and the first build hit `429 Minutely API request limit exceeded` (with `Retry-After: 42`). Waiting as the server asks lets the 45-point build finish in a few minutes. The daily limit (10,000) still allows a full refresh, but not many in one day.
+
+## 2026-12-11 · §1.8 invariant 7 / §1.10.b · FluNet weeks with more positives than tests
+- **Guide:** `denominator >= target` is a hard schema failure; FluNet `SPEC_PROCESSED_NB` becomes `denominator`.
+- **Done:** when a FluNet country-week has `INF_ALL > SPEC_PROCESSED_NB` after summing origin sources, the loader keeps the positives as `target`, sets that week's `denominator` to NaN, and counts it under `denominator_below_target` in the DropReport.
+- **Why:** the live snapshot of 2026-12-11 has 10 such weeks among the 7 configured countries (reporting inconsistencies at the source). Failing the whole build on them would block every refresh, and dropping the positives would lose the target. Only the inconsistent denominator is discarded, and it is counted, so nothing is silent (FR-22).
+
+## 2026-12-11 · §1.13 `build_panel(today=None)` · what "today" means
+- **Guide:** `as_of` is `latest_complete_week(today)`; `today` is injectable for tests.
+- **Done:** when `today` is not given, it defaults to the retrieval date of the newest raw file used in the build (from `MANIFEST.json`), not the wall clock.
+- **Why:** NFR-1 and DoD 16 need `make data-offline` to reproduce byte-identical files. With the wall clock, an offline rebuild on a later day would move `as_of` and change the panel. The snapshot date is also the true limit of what the data can contain.
+
+## 2026-12-11 · §1.3 `load_all_diseases` keys
+- **Guide:** `load_all_diseases(names) -> dict[str, DiseaseConfig]`.
+- **Done:** the dict is keyed by each config's `disease` field. For `configs/diseases/<name>.yaml` this equals the name, so the default call is unchanged; it also lets the CLI accept YAML paths (`--diseases path/to/x.yaml`), which T-E2E-2/3 use.
+

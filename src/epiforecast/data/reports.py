@@ -10,6 +10,7 @@ from typing import Any
 class DropReport:
     source: str
     counts: dict[str, int] = field(default_factory=dict)  # reason -> n rows
+    warnings: list[str] = field(default_factory=list)  # human-readable, copied to metadata
 
     def add(self, reason: str, n: int) -> None:
         if n < 0:
@@ -18,7 +19,7 @@ class DropReport:
             self.counts[reason] = self.counts.get(reason, 0) + int(n)
 
     def merge(self, other: DropReport) -> DropReport:
-        out = DropReport(self.source, dict(self.counts))
+        out = DropReport(self.source, dict(self.counts), [*self.warnings, *other.warnings])
         for reason, n in other.counts.items():
             out.add(reason, n)
         return out
