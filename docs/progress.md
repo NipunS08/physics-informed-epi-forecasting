@@ -53,4 +53,31 @@ Ticked items are done and verified by the named tests or files. Notes in *italic
 - [x] 1.15 README (install, data, test, add-a-disease, licenses)
 - [x] Benchmarks B-1, B-2, B-4 recorded in `docs/benchmarks.md`
 - [x] `docs/data_sources.md` written (§7.1 + known lags + licenses)
-- [ ] Definition of Done (§11) reviewed item by item
+- [x] Definition of Done (§11) reviewed item by item (table below)
+
+## Definition of Done (§11), checked 2026-12-11
+
+| # | Item | Status | Evidence |
+|---|---|---|---|
+| 1 | New repo; original untouched | ✅ | Covid-Spread-SIR-Modeling head still `b617b50` (2025-03-21) |
+| 2 | Clean clone: sync, lint, test exit 0 | ✅ | Fresh clone of `step1-setup`: ruff, ruff format, mypy (strict for models + schema) clean; 159 passed, 8 torch skipped |
+| 3 | CI green on `main` | ⏳ | Green on `step1-setup` (4 OS/Python jobs + torch job); needs the merge into `main` |
+| 4 | Offline suite < 60 s | ✅ | 167 tests in 20 s (16 s warm in a fresh clone; 55 s on the very first cold run) |
+| 5 | Coverage ≥ 90% (models, data) | ✅ | 96% overall; models 98–100%, data 73–100% per file (coverage.py 73%, rest ≥ 94%) |
+| 6 | Three disease YAMLs, plan's models | ✅ | `show-model`: covid SEIRS (4 + 1 counter), flu SIRS seasonal, dengue 7 compartments + 1 counter, 10 transitions |
+| 7 | countries.yaml covers all configured countries | ✅ | 9 countries, 4–7 weather points each |
+| 8 | One builder; no disease names in models | ✅ | `grep -rE "covid\|flu\|dengue" src/epiforecast/models/` → no matches |
+| 9 | T-BLD-1/2/8, T-DYN-1…7 | ✅ | pass (T-DYN-3, T-DYN-7 adjustments in `docs/decisions.md`) |
+| 10 | Toy fourth disease | ✅ | T-BLD-9 with `tests/fixtures/toy_disease.yaml` |
+| 11 | Format documented, doc-drift test | ✅ | `docs/standard_format.md`, `test_schema.py` drift test |
+| 12 | Validation in every loader and on artifacts | ✅ | `finalize_observations`, `build_panel` |
+| 13 | `make data`: 3 diseases, ≥ 3 locations, ≥ 104 ok weeks | ✅ | covid 9 locations, flu 9, dengue 4; BRA/COL/PER qualify for all three |
+| 14 | Six covariates for every location | ✅ | `covariates.parquet` (NaN where sources end) |
+| 15 | MANIFEST.json committed with SHA-256 | ✅ | `data/raw/MANIFEST.json` |
+| 16 | `make data-offline` byte-identical | ✅ | Same SHA-256 for all 4 files after online build, offline rebuild, and offline rebuild in a fresh clone |
+| 17 | All §8.2–8.4 tests; network tests run once | ✅ | 5 live tests passed 2026-12-11 (`docs/data_sources.md`) |
+| 18 | T-LEAK-1/2/3 | ✅ | pass |
+| 19 | Legacy audit L1–L14 | ✅ | `docs/legacy_audit.md` |
+| 20 | coverage.md committed, configs match | ✅ | Qualifying set BRA, COL, PER; MEX/IND extras explained in `dengue.yaml` comment and docs |
+| 21 | Appendix A answered or deferred | ✅ | `docs/decisions.md` table (Q-8 → Step 4, Q-9 → Step 8) |
+| 22 | README steps work on a fresh clone | ✅ | Fresh clone: install, lint, test, offline rebuild all reproduce |
