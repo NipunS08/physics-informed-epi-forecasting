@@ -17,3 +17,13 @@ Each entry: date · guide section · what the guide said · what was done · why
 - **Done:** removed the line.
 - **Why:** the locked ruff (0.15.x) has removed rule PD901 (`df` is no longer flagged), and keeping the ignore prints a warning on every `make lint`. Behaviour is unchanged.
 
+## 2026-12-11 · §1.8 `filter_as_of(..., horizon_weeks=0)`
+- **Guide:** the signature has `horizon_weeks: int = 0` but the docstring does not say what it does.
+- **Done:** `horizon_weeks = k` withholds the `k` most recent complete weeks in addition to the cutoff rule (a reporting lag). With the default 0 the behaviour is exactly the documented rule.
+- **Why:** it is the only reading that keeps the function causal and useful for Step 3 (publication lag). Step 3 can revisit it.
+
+## 2026-12-11 · §1.7 `daily_to_weekly` drop count
+- **Guide:** partial weeks are dropped and "counted in the DropReport", but the binding return type is a DataFrame only.
+- **Done:** the number of dropped partial weeks is stored in `result.attrs["n_partial_weeks"]`; loaders copy it into their DropReport.
+- **Why:** keeps the binding signature while still reporting the count.
+
