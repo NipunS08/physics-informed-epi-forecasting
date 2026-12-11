@@ -61,7 +61,7 @@ Ticked items are done and verified by the named tests or files. Notes in *italic
 |---|---|---|---|
 | 1 | New repo; original untouched | ✅ | Covid-Spread-SIR-Modeling head still `b617b50` (2025-03-21) |
 | 2 | Clean clone: sync, lint, test exit 0 | ✅ | Fresh clone of `step1-setup`: ruff, ruff format, mypy (strict for models + schema) clean; 159 passed, 8 torch skipped |
-| 3 | CI green on `main` | ⏳ | Green on `step1-setup` (4 OS/Python jobs + torch job); needs the merge into `main` |
+| 3 | CI green on `main` | ✅ | Run 48750894996: ubuntu/macos × 3.11/3.12 + torch job all green |
 | 4 | Offline suite < 60 s | ✅ | 167 tests in 20 s (16 s warm in a fresh clone; 55 s on the very first cold run) |
 | 5 | Coverage ≥ 90% (models, data) | ✅ | 96% overall; models 98–100%, data 73–100% per file (coverage.py 73%, rest ≥ 94%) |
 | 6 | Three disease YAMLs, plan's models | ✅ | `show-model`: covid SEIRS (4 + 1 counter), flu SIRS seasonal, dengue 7 compartments + 1 counter, 10 transitions |
