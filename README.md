@@ -10,7 +10,10 @@ never seen?** It extends [Covid-Spread-SIR-Modeling](https://github.com/NipunS08
 by one compartment builder that runs on NumPy (for SciPy fitting) and PyTorch (for neural ODEs).
 
 This repository currently contains **Step 1 (setup)**: configs, the compartment builder, a
-standard weekly data format, loaders for all three diseases plus covariates, and tests.
+standard weekly data format, loaders for all three diseases plus covariates, and tests; and
+**Step 2 (physics baselines)**: each disease's model fitted to weekly data with `solve_ivp` +
+`least_squares` through a reporting-rate observation model (results in
+[`reports/fits/README.md`](reports/fits/README.md)).
 
 ## Install
 
@@ -63,6 +66,29 @@ y0 = model.initial_state({"E": 1e-4, "I": 1e-4})  # population fractions
 sol = solve_ivp(model.rhs_numpy(), (0, 365), y0, method="LSODA")
 ```
 
+## Physics-only fits (Step 2)
+
+```bash
+make fit            # all diseases and countries in configs/fitting.yaml -> reports/fits/
+uv run epiforecast fit --diseases covid --countries BRA --workers 4
+```
+
+Weekly predicted counts are `ρ · N · Δ(cumulative-incidence counter)`; the initial state is fitted
+per window. Loss, windows, starts and the initial-state seeds live in `configs/fitting.yaml`; the
+choices are explained in `docs/decisions.md`.
+
+```python
+from epiforecast.fitting import fit_window, forecast, load_fitting_config, window_data
+from epiforecast.fitting import FitProblem
+from epiforecast.config import load_disease_config
+
+cfg = load_fitting_config()
+problem = FitProblem.from_configs(load_disease_config("covid"), cfg.diseases["covid"])
+data = window_data(panel, problem, "BRA", "2021-01-04", "2021-03-22")
+result = fit_window(problem, data, cfg.defaults)
+forecast(problem, result, horizon_weeks=4)
+```
+
 ## Tests
 
 ```bash
@@ -75,14 +101,15 @@ make test-network   # live smoke tests against every source (opt-in)
 ## Repository layout
 
 ```
-configs/                 disease YAMLs (covid, flu, dengue) and countries.yaml
+configs/                 disease YAMLs (covid, flu, dengue), countries.yaml, fitting.yaml
 src/epiforecast/config   Pydantic schema + loader (config_hash)
 src/epiforecast/models   backend shim, ParameterSpec, transmission + rate registries, builder
 src/epiforecast/data     raw cache, ISO-week utilities, schema, sources/, panel builder, coverage
-src/epiforecast/cli.py   epiforecast build-data | coverage | show-model
+src/epiforecast/fitting  Step 2: observation model, losses, multi-start fitter, runner, report
+src/epiforecast/cli.py   epiforecast build-data | coverage | show-model | fit
 tests/                   unit, integration (ODE dynamics), e2e (fixtures → panel), network
 docs/                    standard format, data sources, decisions, legacy audit, benchmarks
-reports/                 coverage reports (generated, committed per snapshot)
+reports/                 coverage reports and Step 2 fits (generated, committed per snapshot)
 ```
 
 ## Adding a disease

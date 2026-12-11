@@ -65,3 +65,93 @@ Each entry: date · guide section · what the guide said · what was done · why
 | Q-8 | Deferred to Step 4 | Experiment tracking choice; `config_hash` is the hook |
 | Q-9 | Deferred to Step 8 | Code and `MANIFEST.json` only are published for now |
 
+
+# Step 2 (physics baselines) decisions
+
+Step 2 has no separate guide; its scope is the plan's line for weeks 3–4 ("fix the original SIR
+issues, add a reporting rate ρ, fit each disease's model with `solve_ivp` + `least_squares`") and
+the open decisions listed in §12.3 of the Step 1 guide. Each is answered below.
+
+## 2026-12-11 · §12.3 · Observation model and ρ
+- **Done:** `predicted[w] = ρ · N · (C(t_{w+1}) − C(t_w))`, with C the config's counter, N the
+  location's population and ρ the config's `observation.reporting_rate`, on week boundaries
+  `t_w = t0 + 7w` days (`epiforecast/fitting/problem.py`). Negative ΔC from round-off (~1e-16) is
+  clipped to 0.
+- **Why:** this is the bridge from Step 1 (AD-5). It replaces the legacy incidence-as-prevalence
+  arithmetic (L6) and the weekly Euler step (L11).
+
+## 2026-12-11 · §12.3 · Loss function
+- **Done:** `sqrt` residuals (√pred − √obs) by default; `log1p` and signed Poisson deviance are
+  config options (`loss:` in `configs/fitting.yaml`).
+- **Why:** weekly counts span 0 to 10⁶. Raw squared error fits only the tallest peak; log1p
+  over-weights near-zero troughs (common in flu); √ is the Poisson variance-stabilizing transform
+  and weighs both. All three recover noiseless synthetic data (T-FIT-9).
+
+## 2026-12-11 · §12.3 · Initial conditions are fitted
+- **Done:** each disease declares seed parameters in `configs/fitting.yaml` (`initial_state`):
+  population fractions placed at the window start (e.g. COVID `infected` split 45/55 over E/I,
+  `immune` in R; dengue also seeds infected mosquitoes). They are optimized with the model
+  parameters as `y0_<name>`. Seeds marked `data_scaled` get their starting value from a 15-point
+  grid search on the loss.
+- **Why:** windows start mid-epidemic, so a fixed initial state (e.g. the legacy "99%/1%") is
+  wrong for every window but the first. The grid start matters: the infected share spans
+  1e-9…5e-2 and a bad start lands in a flat region of the loss.
+
+## 2026-12-11 · §12.3 · Fitting windows
+- **Done:** COVID: consecutive 12-week windows from 2020-03-02 to 2023-12-25 (β, ρ and the state
+  re-estimated per window). Flu and dengue: one fit per calendar year (52 weeks) plus two
+  multi-season fits per country (flu 2014–2019 and 2022-07 → 2026-06, skipping the COVID-era flu
+  collapse; dengue 2014–2019 and 2020–2025) with 12 starts each.
+- **Why:** one constant β cannot produce COVID's successive variant waves, so a whole-series COVID
+  fit would only show that. The yearly flu/dengue fits are the fair physics baseline for Step 3;
+  the multi-season fits test how much a single parameter set explains (it explains the average
+  season, not year-to-year differences, see `reports/fits/README.md`).
+
+## 2026-12-11 · §12.3 · ρ is constant within a window
+- **Done:** one ρ per window. For COVID this makes ρ piecewise constant over 12-week windows.
+- **Why:** testing changed over months, not weeks; a per-window ρ follows it without extra
+  parameters. ρ trades off against the immune share at the window start (both scale the
+  visible epidemic), so per-window ρ values are not individually reliable (some hit a bound);
+  the weekly predictions are what the baseline is judged on.
+
+## 2026-12-11 · §12.3 · Fixed vs free parameters
+- **Done:** the YAML choices are kept (natural-history rates fixed; transmission, waning and ρ
+  free), except COVID's ω is held fixed (180 days) in its 12-week windows
+  (`parameter_overrides`).
+- **Why:** within 12 weeks, waning immunity cannot be told apart from the immune share at the
+  window start; with ω free it ran to its upper bound in most windows.
+
+## 2026-12-11 · Optimizer
+- **Done:** `least_squares(method="trf", x_scale="jac")` in the `ParameterSpec` optimizer space
+  (log for log-scale parameters). Start 0 is the config init values; other starts are a Latin
+  hypercube over the bounds (seeded, so fits are deterministic, T-FIT-15). Seasonal phases get a
+  12-point start grid (`start_grid`). Solver: LSODA, rtol 1e-6, atol 1e-12 (agrees with a
+  1e-11 Radau reference to 1e-4, T-FIT-3). A solver failure returns a large residual instead of
+  raising, so the optimizer backs off.
+- **Why:** multi-season flu/dengue fits have many local minima (start costs differ by 10× in the
+  first runs); a single local start was not enough.
+
+## 2026-12-11 · Windows after reporting stopped
+- **Done:** a window with fewer than `min_nonzero_weeks` (4) weeks of positive counts is skipped
+  and listed in the report; windows with fewer than `min_ok_weeks` (8) usable weeks too.
+- **Why:** several countries' COVID series are zeros after mid-2023 (reporting stopped); fitting
+  zeros is meaningless.
+
+## 2026-12-11 · Out-of-window check is not the backtest
+- **Done:** each fit is extended 4 weeks past its window and compared with the observed weeks and
+  a naive last-value forecast (`fc vs naive` in the report).
+- **Why:** a quick sanity check of what the physics baseline does out of sample. Step 3 owns the
+  real evaluation (as-of data, every forecast origin, MASE, intervals, wave phases).
+
+## 2026-12-11 · §1.3 flu.yaml · Importation term added to the flu model
+- **Guide:** flu is SIRS with seasonal β and no other inflow to I.
+- **Done:** a transition `importation: S → I` at rate `iota · S` (free, 1e-8…1e-3 per day) was
+  added to `configs/diseases/flu.yaml`; the reference equations in `tests/model_reference.py`
+  follow. The counter C still counts local `infection` only.
+- **Why:** in the first full run the multi-season flu fits collapsed between seasons (I fell to
+  ~1e-10, then a sharp spike), giving a median R² of −0.9 on log counts. Real flu does not fade out
+  because infections are seeded from abroad every year. With the importation term, the same fits
+  for BRA/COL/MEX went to R² 0.20–0.68. Imported infections are a tiny share of incidence
+  (iota ~1e-5/day), so leaving them out of C changes weekly counts negligibly; the builder maps one
+  transition per counter and changing that was not worth it here. Consistent with the Step 1 note
+  on T-DYN-7 that annual flu cycles need more than the YAML defaults.

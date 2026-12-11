@@ -1,6 +1,8 @@
 schema_version: 1
 disease: flu
-description: SIRS with sinusoidal seasonal forcing of transmission.
+description: >
+  SIRS with sinusoidal seasonal forcing of transmission and a small importation rate
+  (Step 2: without it the deterministic model fades out between seasons).
 model:
   name: sirs_seasonal
   time_unit: day
@@ -16,6 +18,7 @@ model:
         args: { transmission: main, infectious: [I], normalize_by: humans } }
     - { name: recovery,  source: I, target: R, rate: linear, args: { param: gamma } }
     - { name: waning,    source: R, target: S, rate: linear, args: { param: omega } }
+    - { name: importation, source: S, target: I, rate: linear, args: { param: iota } }
   counters:
     C: infection
   parameters:
@@ -24,6 +27,7 @@ model:
     phi:   { init: 0.0,  lower: -182.6, upper: 182.6, log_scale: false, unit: day, description: peak timing offset }
     gamma: { init: 0.25, lower: 0.10, upper: 0.50, fixed: true, unit: 1/day, description: "1/infectious period (~4 d)" }
     omega: { init: 0.0027, lower: 0.0005, upper: 0.02, unit: 1/day, description: "1/immunity (~1 yr)" }
+    iota:  { init: 1.0e-5, lower: 1.0e-8, upper: 1.0e-3, unit: 1/day, description: "imported infections per susceptible (prevents fade-out)" }
     rho:   { init: 0.001, lower: 1.0e-6, upper: 0.5, description: "fraction of infections that are lab-confirmed" }
 observation:
   target_name: lab_positives

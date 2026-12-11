@@ -50,7 +50,7 @@ def test_dyn1_sir_final_size() -> None:
 
 def test_dyn2_sirs_endemic_equilibrium() -> None:
     m = _model("flu")
-    p = m.parameters.defaults() | {"beta1": 0.0}
+    p = m.parameters.defaults() | {"beta1": 0.0, "iota": 0.0}  # analytic result: no importation
     r0 = p["beta0"] / p["gamma"]
     assert r0 == pytest.approx(1.6)
     y0 = m.initial_state({"I": 1e-3})
@@ -122,7 +122,7 @@ def test_dyn7_flu_seasonal_entrainment() -> None:
     # The YAML default omega (1/370 d) gives irregular multi-annual cycles; with immunity of
     # ~200 days the model locks to the annual forcing (see docs/decisions.md, T-DYN-7).
     m = _model("flu")
-    p = m.parameters.defaults() | {"omega": 0.005}
+    p = m.parameters.defaults() | {"omega": 0.005, "iota": 0.0}
     y0 = m.initial_state({"I": 1e-4})
     t = np.arange(0, 10 * YEAR + 1, 1.0)
     i = _solve(m, p, y0, t[-1], t_eval=t).y[m.index("I")]

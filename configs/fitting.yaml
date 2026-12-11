@@ -1,0 +1,51 @@
+# Step 2 fitting protocol for the physics-only baselines (schema: epiforecast/fitting/config.py).
+# Model structure and parameter bounds live in configs/diseases/*.yaml; this file only says
+# how to fit them: loss, windows, which countries, and the fitted initial state.
+schema_version: 1
+defaults:
+  loss: sqrt            # sqrt | log1p | poisson (see epiforecast/fitting/loss.py)
+  n_starts: 6           # start 0 = config init, others a Latin hypercube within bounds
+  seed: 20261211
+  max_nfev: 300
+  min_ok_weeks: 8
+  min_nonzero_weeks: 4  # skips windows after a country stopped reporting
+  forecast_weeks: 4
+  solver: { method: LSODA, rtol: 1.0e-6, atol: 1.0e-12 }
+
+diseases:
+  covid:
+    countries: [BRA, COL, PER, MEX, IND]
+    # Seeds are population fractions at the window start; the rest of the group stays in S.
+    initial_state:
+      infected: { weights: { E: 0.45, I: 0.55 }, init: 1.0e-4, lower: 1.0e-9, upper: 0.05, data_scaled: true }
+      immune:   { weights: { R: 1.0 }, init: 0.2, lower: 0.0, upper: 0.9, log_scale: false }
+    # One constant beta cannot fit several waves, so COVID is fitted on consecutive
+    # 12-week windows (beta, rho and the state are re-estimated in each one).
+    rolling: { start: 2020-03-02, end: 2023-12-25, weeks: 12, step: 12 }
+    # 12 weeks cannot tell waning immunity apart from the immune share at the window start,
+    # so omega is held at the config's 180-day value in these short windows.
+    parameter_overrides: { omega: { fixed: true } }
+
+  flu:
+    countries: [BRA, COL, PER, MEX, IND]
+    initial_state:
+      infected: { weights: { I: 1.0 }, init: 1.0e-4, lower: 1.0e-9, upper: 0.05, data_scaled: true }
+      immune:   { weights: { R: 1.0 }, init: 0.3, lower: 0.0, upper: 0.9, log_scale: false }
+    start_grid: { phi: 12 }
+    # Two multi-season fits (one parameter set for 6 and 4 years) and one fit per year.
+    windows:
+      - { name: pre_covid,  start: 2014-01-06, end: 2019-12-30, n_starts: 12 }
+      - { name: post_covid, start: 2022-07-04, end: 2026-06-29, n_starts: 12 }
+    rolling: { start: 2014-01-06, end: 2026-06-29, weeks: 52, step: 52 }
+
+  dengue:
+    countries: [BRA, COL, PER, MEX]
+    initial_state:
+      infected:        { weights: { Eh: 0.5, Ih: 0.5 }, init: 1.0e-5, lower: 1.0e-10, upper: 0.01, data_scaled: true }
+      immune:          { weights: { Rh: 1.0 }, init: 0.3, lower: 0.0, upper: 0.9, log_scale: false }
+      vector_infected: { weights: { Ev: 0.6, Iv: 0.4 }, init: 1.0e-4, lower: 1.0e-9, upper: 0.1 }
+    start_grid: { season_phase: 12 }
+    windows:
+      - { name: pre_covid,  start: 2014-01-06, end: 2019-12-30, n_starts: 12 }
+      - { name: post_covid, start: 2020-01-06, end: 2025-12-29, n_starts: 12 }
+    rolling: { start: 2014-01-06, end: 2025-12-29, weeks: 52, step: 52 }
