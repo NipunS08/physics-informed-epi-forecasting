@@ -81,3 +81,45 @@ Ticked items are done and verified by the named tests or files. Notes in *italic
 | 20 | coverage.md committed, configs match | ✅ | Qualifying set BRA, COL, PER; MEX/IND extras explained in `dengue.yaml` comment and docs |
 | 21 | Appendix A answered or deferred | ✅ | `docs/decisions.md` table (Q-8 → Step 4, Q-9 → Step 8) |
 | 22 | README steps work on a fresh clone | ✅ | Fresh clone: install, lint, test, offline rebuild all reproduce |
+
+# Step 2 progress (physics baselines, plan weeks 3–4)
+
+Scope from the plan: *fix the original SIR issues, add a reporting rate ρ, fit each disease's model
+with `solve_ivp` + `least_squares`*, plus the open decisions in §12.3 of the Step 1 guide (answered
+in `docs/decisions.md`, "Step 2" section).
+
+- [x] Observation model `ρ · N · Δcounter` per week (`fitting/problem.py`), T-FIT-1
+- [x] Legacy L6, L7, L11 fixed and verified (T-FIT-2, T-FIT-3, T-FIT-6, T-FIT-7; `docs/legacy_audit.md`)
+- [x] Fitted initial state from config seeds (`configs/fitting.yaml`, `initial_state`)
+- [x] Losses: sqrt (default), log1p, Poisson deviance, T-FIT-9
+- [x] Multi-start `least_squares` (Latin hypercube, grid starts for phases and seeds), deterministic, T-FIT-15
+- [x] Known parameters recovered from noisy synthetic data (COVID T-FIT-8, flu phase T-FIT-10, dengue T-FIT-11)
+- [x] Causal fits: data after a window cannot change it (T-FIT-13); `forecast()` for Step 3 (T-FIT-14)
+- [x] Runner, report, figures, `epiforecast fit` / `make fit` (T-FIT-RUN-1/2)
+- [x] Real fits: 191 fits (COVID 72, flu 70, dengue 49) in `reports/fits/README.md`; 15 windows skipped
+  (COVID after reporting stopped in mid-2023; dengue years with no weekly data in PER 2015 and MEX)
+- [x] Flu importation term added after the first run (decision entry)
+- [x] Lint clean; 197 tests pass offline; `epiforecast.fitting` 98% line coverage; CI green
+
+## What the fits show (2026-12-11 snapshot)
+
+| disease | windows | fits | median R² (log counts) | median rel. MAE | 4-wk forecast MAE / naive | fits beating naive |
+|---|---|---:|---:|---:|---:|---:|
+| COVID | 12-week rolling | 72 | 0.85 | 0.11 | 1.37 | 34% |
+| flu | yearly | 60 | 0.81 | 0.23 | 1.13 | 31% |
+| flu | multi-season | 10 | 0.45 | 0.47 | 1.14 | 40% |
+| dengue | yearly | 41 | 0.90 | 0.10 | 1.04 | 46% |
+| dengue | multi-season | 8 | 0.37 | 0.62 | 0.90 | 67% |
+
+1. **Inside a window the mechanistic models fit well** (R² 0.8–0.9 on log counts for short windows).
+2. **Out of the window they are worse than naive most of the time.** A fitted epidemic curve keeps
+   its growth or decline, so it overshoots at turning points (see the dashed lines in the COVID and
+   flu figures). This is the gap the Step 5 model targets: β(t) learned from inputs instead of
+   constant.
+3. **One parameter set across several seasons explains the average season, not the year-to-year
+   differences** (multi-season R² 0.4 flu, 0.4 dengue). Dengue's multi-season fits still beat naive
+   4 weeks ahead more often than not, because they know the seasonal timing.
+4. **ρ is weakly identified** against the immune share at the window start; individual ρ values
+   (some at bounds) should not be read as reporting rates. Predictions are what is evaluated.
+
+Full run: ~12 min of wall time on 8 workers when the machine is idle (`make fit`).
