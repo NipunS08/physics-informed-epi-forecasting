@@ -1,2 +1,111 @@
 # physics-informed-epi-forecasting
-Physics-informed neural ODE forecasting for COVID, influenza and dengue
+
+Physics-informed neural ODE forecasting for COVID, influenza and dengue.
+
+This project asks two questions: **does teaching a neural network how epidemics spread make it
+better at predicting cases**, and **can a model trained on some diseases predict a disease it has
+never seen?** It extends [Covid-Spread-SIR-Modeling](https://github.com/NipunS08/Covid-Spread-SIR-Modeling)
+(left unchanged) into a disease-agnostic framework: COVID-19 (SEIR with waning immunity), influenza
+(SIRS with seasonal forcing) and dengue (host–mosquito SEIR-SEI), all defined in YAML and built
+by one compartment builder that runs on NumPy (for SciPy fitting) and PyTorch (for neural ODEs).
+
+This repository currently contains **Step 1 (setup)**: configs, the compartment builder, a
+standard weekly data format, loaders for all three diseases plus covariates, and tests.
+
+## Install
+
+Requires [uv](https://docs.astral.sh/uv/) (it installs Python 3.11 itself).
+
+```bash
+uv sync --extra dev                 # core + test/lint tools
+uv sync --extra dev --extra torch   # also PyTorch + torchdiffeq (Torch backend, Step 5)
+```
+
+Without uv: `python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"`.
+
+## Data
+
+```bash
+make data           # download raw snapshots (cached in data/raw/) and build data/processed/
+make data-offline   # rebuild from the cache only; byte-identical output
+make coverage       # write reports/coverage.md from the processed panel
+```
+
+The first `make data` downloads about 210 MB and takes about 5 minutes (Open-Meteo rate limits).
+`data/raw/MANIFEST.json` records the URL, SHA-256, size and retrieval time of every raw file and is
+committed, so anyone can check they have the same snapshot. Outputs:
+
+| File | Content |
+|---|---|
+| `data/processed/panel.parquet` | Observations, long format: one row per (disease, location, ISO week) |
+| `data/processed/covariates.parquet` | Covariates, wide: one row per (location, ISO week) |
+| `data/processed/populations.parquet` | Population per country (OWID) |
+| `data/processed/panel_metadata.json` | Config hashes, raw hashes, row counts, drop counts, warnings |
+
+The format is documented in [docs/standard_format.md](docs/standard_format.md). The data layer
+never smooths, interpolates or fills values; missing weeks are explicit rows with
+`quality_flag = "missing"`.
+
+## Models
+
+```bash
+uv run epiforecast show-model covid    # equations, parameter table, config hash
+uv run epiforecast show-model dengue
+```
+
+```python
+from scipy.integrate import solve_ivp
+from epiforecast.config import load_disease_config
+from epiforecast.models import build_model
+
+model = build_model(load_disease_config("covid").model)
+y0 = model.initial_state({"E": 1e-4, "I": 1e-4})          # population fractions
+sol = solve_ivp(model.rhs_numpy(), (0, 365), y0, method="LSODA")
+```
+
+## Tests
+
+```bash
+make lint           # ruff + mypy (strict for models and the data schema)
+make test           # offline suite, ~20 s
+uv run pytest -m torch      # Torch parity and gradcheck (needs --extra torch)
+make test-network   # live smoke tests against every source (opt-in)
+```
+
+## Repository layout
+
+```
+configs/                 disease YAMLs (covid, flu, dengue) and countries.yaml
+src/epiforecast/config   Pydantic schema + loader (config_hash)
+src/epiforecast/models   backend shim, ParameterSpec, transmission + rate registries, builder
+src/epiforecast/data     raw cache, ISO-week utilities, schema, sources/, panel builder, coverage
+src/epiforecast/cli.py   epiforecast build-data | coverage | show-model
+tests/                   unit, integration (ODE dynamics), e2e (fixtures → panel), network
+docs/                    standard format, data sources, decisions, legacy audit, benchmarks
+reports/                 coverage reports (generated, committed per snapshot)
+```
+
+## Adding a disease
+
+1. Write `configs/diseases/<name>.yaml`: compartments grouped by population, transitions that
+   name a rate kind (`linear`, `force_of_infection`, `group_inflow`), a transmission function
+   (`constant`, `seasonal`), counters, parameters with bounds, the observation block and the data
+   block. See `tests/fixtures/toy_disease.yaml` for a minimal SIS example.
+2. If the data comes from a new source, add one module under `src/epiforecast/data/sources/` that
+   implements `fetch` and `load_observations` and calls `finalize_observations`.
+
+No changes to the builder or the schema are needed.
+
+## Data sources and licenses
+
+| Source | License / terms |
+|---|---|
+| [Our World in Data](https://ourworldindata.org/covid-cases) COVID-19 data | CC BY 4.0 (underlying WHO and OxCGRT terms apply) |
+| [WHO FluNet](https://www.who.int/tools/flunet) | WHO terms of use; cite FluNet |
+| [OpenDengue](https://opendengue.org) V1.4 | CC BY 4.0; cite Clarke et al., *Scientific Data* |
+| [CDC FluView via Delphi Epidata](https://cmu-delphi.github.io/delphi-epidata/) (optional) | Public; cite Delphi Epidata and CDC |
+| [Open-Meteo](https://open-meteo.com) historical weather (ERA5) | CC BY 4.0, non-commercial free tier |
+
+Details, caveats and known lags: [docs/data_sources.md](docs/data_sources.md).
+
+Code is MIT-licensed (see `LICENSE`).
