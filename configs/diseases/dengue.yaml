@@ -1,0 +1,52 @@
+schema_version: 1
+disease: dengue
+description: Host (SEIR) + mosquito (SEI) Ross-Macdonald model with seasonal transmission.
+model:
+  name: seir_sei
+  time_unit: day
+  groups:
+    humans:  [Sh, Eh, Ih, Rh]
+    vectors: [Sv, Ev, Iv]
+  transmission:
+    h_from_v: { kind: seasonal, params: { beta0: beta_hv, amplitude: season_amp, phase: season_phase }, options: { period_days: 365.25 } }
+    v_from_h: { kind: seasonal, params: { beta0: beta_vh, amplitude: season_amp, phase: season_phase }, options: { period_days: 365.25 } }
+  transitions:
+    - { name: human_infection,  source: Sh, target: Eh, rate: force_of_infection,
+        args: { transmission: h_from_v, infectious: [Iv], normalize_by: vectors } }
+    - { name: human_progression, source: Eh, target: Ih, rate: linear, args: { param: sigma_h } }
+    - { name: human_recovery,    source: Ih, target: Rh, rate: linear, args: { param: gamma_h } }
+    - { name: human_waning,      source: Rh, target: Sh, rate: linear, args: { param: omega } }
+    - { name: vector_birth,      source: null, target: Sv, rate: group_inflow, args: { param: mu_v, group: vectors } }
+    - { name: vector_infection,  source: Sv, target: Ev, rate: force_of_infection,
+        args: { transmission: v_from_h, infectious: [Ih], normalize_by: humans } }
+    - { name: vector_progression, source: Ev, target: Iv, rate: linear, args: { param: sigma_v } }
+    - { name: vector_death_S,    source: Sv, target: null, rate: linear, args: { param: mu_v } }
+    - { name: vector_death_E,    source: Ev, target: null, rate: linear, args: { param: mu_v } }
+    - { name: vector_death_I,    source: Iv, target: null, rate: linear, args: { param: mu_v } }
+  counters:
+    C: human_progression
+  parameters:
+    beta_hv:      { init: 0.50,  lower: 0.01, upper: 5.0, unit: 1/day, description: "a*b*m" }
+    beta_vh:      { init: 0.30,  lower: 0.01, upper: 2.0, unit: 1/day, description: "a*c" }
+    season_amp:   { init: 0.50,  lower: 0.0,  upper: 0.95, log_scale: false }
+    season_phase: { init: 0.0,   lower: -182.6, upper: 182.6, log_scale: false, unit: day }
+    sigma_h:      { init: 0.17,  lower: 0.1,  upper: 0.33, fixed: true, unit: 1/day, description: "1/intrinsic incubation (~6 d)" }
+    gamma_h:      { init: 0.20,  lower: 0.1,  upper: 0.33, fixed: true, unit: 1/day, description: "1/viraemic period (~5 d)" }
+    omega:        { init: 0.0014, lower: 0.0001, upper: 0.01, unit: 1/day, description: "loss of cross-immunity (~2 yr)" }
+    sigma_v:      { init: 0.10,  lower: 0.05, upper: 0.2,  fixed: true, unit: 1/day, description: "1/extrinsic incubation (~10 d)" }
+    mu_v:         { init: 0.07,  lower: 0.03, upper: 0.14, fixed: true, unit: 1/day, description: "1/mosquito lifespan (~14 d)" }
+    rho:          { init: 0.05,  lower: 1.0e-4, upper: 1.0, description: reporting rate }
+observation:
+  target_name: dengue_cases
+  counter: C
+  group: humans
+  reporting_rate: rho
+data:
+  loader: opendengue
+  countries: [BRA, MEX, IND]            # IND has no weekly national data; see §7.1 and Q-2
+  start: 2014-01-06
+  end: null
+  loader_options: { release: "V1.4", temporal_resolution: Week, case_definition_priority: [Total, Probable, Confirmed] }
+covariates:
+  - { name: temperature_c, source: weather, field: temperature_2m_mean }
+  - { name: rainfall_mm,   source: weather, field: precipitation_sum }

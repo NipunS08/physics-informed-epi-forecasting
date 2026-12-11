@@ -1,0 +1,42 @@
+schema_version: 1
+disease: flu
+description: SIRS with sinusoidal seasonal forcing of transmission.
+model:
+  name: sirs_seasonal
+  time_unit: day
+  groups:
+    humans: [S, I, R]
+  transmission:
+    main:
+      kind: seasonal
+      params: { beta0: beta0, amplitude: beta1, phase: phi }
+      options: { period_days: 365.25 }
+  transitions:
+    - { name: infection, source: S, target: I, rate: force_of_infection,
+        args: { transmission: main, infectious: [I], normalize_by: humans } }
+    - { name: recovery,  source: I, target: R, rate: linear, args: { param: gamma } }
+    - { name: waning,    source: R, target: S, rate: linear, args: { param: omega } }
+  counters:
+    C: infection
+  parameters:
+    beta0: { init: 0.40, lower: 0.05, upper: 2.0, unit: 1/day }
+    beta1: { init: 0.30, lower: 0.0,  upper: 0.95, log_scale: false, description: seasonal amplitude }
+    phi:   { init: 0.0,  lower: -182.6, upper: 182.6, log_scale: false, unit: day, description: peak timing offset }
+    gamma: { init: 0.25, lower: 0.10, upper: 0.50, fixed: true, unit: 1/day, description: "1/infectious period (~4 d)" }
+    omega: { init: 0.0027, lower: 0.0005, upper: 0.02, unit: 1/day, description: "1/immunity (~1 yr)" }
+    rho:   { init: 0.001, lower: 1.0e-6, upper: 0.5, description: "fraction of infections that are lab-confirmed" }
+observation:
+  target_name: lab_positives
+  counter: C
+  group: humans
+  reporting_rate: rho
+data:
+  loader: flunet
+  countries: [BRA, IND, MEX, USA, CAN, RUS, CHN]
+  start: 2010-01-04
+  end: null
+  loader_options: { target_column: INF_ALL, tests_column: SPEC_PROCESSED_NB, origin_sources: all }
+covariates:
+  - { name: woy_sin,        source: calendar, field: week_of_year, transform: sin }
+  - { name: woy_cos,        source: calendar, field: week_of_year, transform: cos }
+  - { name: temperature_c,  source: weather,  field: temperature_2m_mean }

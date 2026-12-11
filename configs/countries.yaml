@@ -1,0 +1,83 @@
+# Country registry (FR-5). Weather points are the largest metropolitan areas of each country;
+# weights are roughly proportional to metro population (approximate, rounded).
+# Source: UN DESA World Urbanization Prospects 2018 (urban agglomeration populations, 2020 estimates),
+# cross-checked against national statistics offices where convenient. Weights are normalized in code.
+countries:
+  BRA:
+    iso3: BRA
+    name: Brazil
+    hemisphere: south
+    weather_points:
+      - { lat: -23.55, lon: -46.63, weight: 0.35 }   # São Paulo
+      - { lat: -22.91, lon: -43.17, weight: 0.20 }   # Rio de Janeiro
+      - { lat: -19.92, lon: -43.94, weight: 0.10 }   # Belo Horizonte
+      - { lat: -8.05,  lon: -34.88, weight: 0.10 }   # Recife
+      - { lat: -3.12,  lon: -60.02, weight: 0.05 }   # Manaus
+      - { lat: -30.03, lon: -51.23, weight: 0.10 }   # Porto Alegre
+      - { lat: -15.79, lon: -47.88, weight: 0.10 }   # Brasília
+  IND:
+    iso3: IND
+    name: India
+    hemisphere: tropical
+    weather_points:
+      - { lat: 28.61, lon: 77.21, weight: 0.27 }     # Delhi
+      - { lat: 19.08, lon: 72.88, weight: 0.17 }     # Mumbai
+      - { lat: 22.57, lon: 88.36, weight: 0.13 }     # Kolkata
+      - { lat: 12.97, lon: 77.59, weight: 0.11 }     # Bengaluru
+      - { lat: 13.08, lon: 80.27, weight: 0.10 }     # Chennai
+      - { lat: 17.39, lon: 78.49, weight: 0.10 }     # Hyderabad
+      - { lat: 23.02, lon: 72.57, weight: 0.07 }     # Ahmedabad
+  MEX:
+    iso3: MEX
+    name: Mexico
+    hemisphere: tropical
+    weather_points:
+      - { lat: 19.43, lon: -99.13, weight: 0.55 }    # Mexico City
+      - { lat: 20.67, lon: -103.35, weight: 0.13 }   # Guadalajara
+      - { lat: 25.69, lon: -100.32, weight: 0.13 }   # Monterrey
+      - { lat: 19.04, lon: -98.21, weight: 0.08 }    # Puebla
+      - { lat: 21.16, lon: -86.85, weight: 0.05 }    # Cancún
+      - { lat: 20.97, lon: -89.62, weight: 0.06 }    # Mérida
+  USA:
+    iso3: USA
+    name: United States
+    hemisphere: north
+    weather_points:
+      - { lat: 40.71, lon: -74.01, weight: 0.27 }    # New York
+      - { lat: 34.05, lon: -118.24, weight: 0.18 }   # Los Angeles
+      - { lat: 41.88, lon: -87.63, weight: 0.13 }    # Chicago
+      - { lat: 32.78, lon: -96.80, weight: 0.10 }    # Dallas
+      - { lat: 29.76, lon: -95.37, weight: 0.10 }    # Houston
+      - { lat: 38.91, lon: -77.04, weight: 0.08 }    # Washington DC
+      - { lat: 25.76, lon: -80.19, weight: 0.08 }    # Miami
+  CAN:
+    iso3: CAN
+    name: Canada
+    hemisphere: north
+    weather_points:
+      - { lat: 43.65, lon: -79.38, weight: 0.42 }    # Toronto
+      - { lat: 45.50, lon: -73.57, weight: 0.29 }    # Montréal
+      - { lat: 49.28, lon: -123.12, weight: 0.18 }   # Vancouver
+      - { lat: 51.05, lon: -114.07, weight: 0.11 }   # Calgary
+  RUS:
+    iso3: RUS
+    name: Russia
+    hemisphere: north
+    weather_points:
+      - { lat: 55.76, lon: 37.62, weight: 0.50 }     # Moscow
+      - { lat: 59.93, lon: 30.36, weight: 0.24 }     # Saint Petersburg
+      - { lat: 55.03, lon: 82.92, weight: 0.08 }     # Novosibirsk
+      - { lat: 56.84, lon: 60.61, weight: 0.08 }     # Yekaterinburg
+      - { lat: 55.80, lon: 49.11, weight: 0.10 }     # Kazan
+  CHN:
+    iso3: CHN
+    name: China
+    hemisphere: north
+    weather_points:
+      - { lat: 31.23, lon: 121.47, weight: 0.24 }    # Shanghai
+      - { lat: 39.90, lon: 116.41, weight: 0.19 }    # Beijing
+      - { lat: 29.56, lon: 106.55, weight: 0.15 }    # Chongqing
+      - { lat: 23.13, lon: 113.26, weight: 0.13 }    # Guangzhou
+      - { lat: 22.54, lon: 114.06, weight: 0.12 }    # Shenzhen
+      - { lat: 30.57, lon: 104.07, weight: 0.09 }    # Chengdu
+      - { lat: 30.59, lon: 114.31, weight: 0.08 }    # Wuhan

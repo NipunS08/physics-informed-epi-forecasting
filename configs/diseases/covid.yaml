@@ -1,0 +1,39 @@
+schema_version: 1
+disease: covid
+description: >
+  SEIR with waning immunity (R -> S). Main disease of the project. Irregular waves.
+model:
+  name: seirs
+  time_unit: day
+  groups:
+    humans: [S, E, I, R]
+  transmission:
+    main: { kind: constant, params: { beta: beta } }   # Step 5 swaps kind -> neural
+  transitions:
+    - { name: infection,   source: S, target: E, rate: force_of_infection,
+        args: { transmission: main, infectious: [I], normalize_by: humans } }
+    - { name: progression, source: E, target: I, rate: linear, args: { param: sigma } }
+    - { name: recovery,    source: I, target: R, rate: linear, args: { param: gamma } }
+    - { name: waning,      source: R, target: S, rate: linear, args: { param: omega } }
+  counters:
+    C: progression          # new infectious cases enter I via E->I
+  parameters:
+    beta:  { init: 0.30,  lower: 0.01,  upper: 3.0,  unit: 1/day, description: transmission rate }
+    sigma: { init: 0.192, lower: 0.10,  upper: 0.50, unit: 1/day, fixed: true, description: "1/latent period (~5.2 d)" }
+    gamma: { init: 0.143, lower: 0.05,  upper: 0.50, unit: 1/day, fixed: true, description: "1/infectious period (~7 d)" }
+    omega: { init: 0.0056, lower: 0.0011, upper: 0.033, unit: 1/day, description: "1/immunity duration (30-900 d)" }
+    rho:   { init: 0.20,  lower: 0.005, upper: 1.0,  log_scale: true, description: reporting rate }
+observation:
+  target_name: cases
+  counter: C
+  group: humans
+  reporting_rate: rho
+data:
+  loader: owid_covid
+  countries: [BRA, IND, MEX, USA, CAN, RUS, CHN]   # finalized after coverage report (1.14)
+  start: 2020-03-02        # first ISO Monday of March 2020
+  end: null
+  loader_options: { target_column: new_cases }
+covariates:
+  - { name: stringency_index,          source: owid_covid, field: stringency_index }
+  - { name: people_vaccinated_per_100, source: owid_covid, field: people_vaccinated_per_hundred }

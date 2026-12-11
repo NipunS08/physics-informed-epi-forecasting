@@ -38,7 +38,6 @@ line-length = 100
 target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "N", "SIM", "PD", "NPY", "RUF"]
-ignore = ["PD901"]   # allow `df` as a name
 
 [tool.mypy]
 python_version = "3.11"

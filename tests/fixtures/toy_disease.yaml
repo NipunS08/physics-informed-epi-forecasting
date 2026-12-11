@@ -1,0 +1,30 @@
+# A fourth "disease" (SIS) used by T-BLD-9 / NFR-9: builds with zero code changes.
+schema_version: 1
+disease: toy_sis
+description: SIS model with constant transmission.
+model:
+  name: sis
+  time_unit: day
+  groups:
+    people: [S, I]
+  transmission:
+    main: { kind: constant, params: { beta: beta } }
+  transitions:
+    - { name: infection, source: S, target: I, rate: force_of_infection,
+        args: { transmission: main, infectious: [I], normalize_by: people } }
+    - { name: recovery,  source: I, target: S, rate: linear, args: { param: gamma } }
+  counters:
+    C: infection
+  parameters:
+    beta:  { init: 0.5, lower: 0.01, upper: 3.0 }
+    gamma: { init: 0.2, lower: 0.05, upper: 1.0, fixed: true }
+    rho:   { init: 0.1, lower: 0.001, upper: 1.0 }
+observation:
+  target_name: cases
+  counter: C
+  group: people
+  reporting_rate: rho
+data:
+  loader: owid_covid
+  countries: [BRA]
+  start: 2020-03-02
