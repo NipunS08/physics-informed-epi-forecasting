@@ -155,3 +155,83 @@ the open decisions listed in §12.3 of the Step 1 guide. Each is answered below.
   (iota ~1e-5/day), so leaving them out of C changes weekly counts negligibly; the builder maps one
   transition per counter and changing that was not worth it here. Consistent with the Step 1 note
   on T-DYN-7 that annual flu cycles need more than the YAML defaults.
+
+
+# Step 3 (evaluation) decisions
+
+Scope from the plan's line for week 5: *rolling backtest (1–4 weeks ahead), MAE / MASE / interval
+coverage, results by wave phase and by disease, no data leakage*. Code in
+`src/epiforecast/evaluation/`, settings in `configs/backtest.yaml`, results in
+`reports/backtest/README.md`.
+
+## 2026-12-11 · Forecast origins and horizons
+- **Done:** an origin is a Monday cutoff t. A model sees `filter_as_of(history, t)` (weeks that
+  ended before t) and forecasts the weeks starting t, t+7, t+14, t+21 (horizons 1–4). COVID
+  origins are weekly from 2020-05-25 to 2023-12-25 (188 origins, the Step 2 rolling span); flu
+  (2011-01 → 2026-11) and dengue (2015-01 → 2025-12) origins are every 4 weeks.
+- **Why:** COVID fits take ~1–3 s, so every week is affordable. Flu and dengue fits use 52-week
+  windows and take 7–30 s each; every 4th week keeps the full run near an hour on 8 workers and
+  still gives 190 / 140 origins per location, enough for stable averages and for the interval
+  calibration window. The physics model is refitted at every origin with the unchanged Step 2
+  settings (`configs/fitting.yaml`), on the last 12 (COVID) or 52 (flu, dengue) weeks.
+
+## 2026-12-11 · Countries
+- **Done:** COVID and flu for all 9 configured countries (BRA, COL, PER, IND, MEX, USA, CAN, RUS,
+  CHN); dengue for the all-three set BRA, COL, PER.
+- **Why:** Step 2 fitted 5 countries to keep the report readable; the backtest scores every
+  configured country. Mexico's dengue series (46% missing, Q-2) is left out of the backtest
+  because whole years are absent and most origins would have no fit window.
+
+## 2026-12-11 · No vintages: the backtest is pseudo-out-of-sample
+- **Done:** forecasts use the latest snapshot of each source, cut at the origin. Revisions after
+  the origin date are not modelled. `reporting_lag_weeks` (default 0) can withhold the most
+  recent weeks to mimic publication delay.
+- **Why:** OWID, FluNet and OpenDengue publish revised series, not archived vintages. All models
+  get the same data, so comparisons between models are fair; absolute errors are a little
+  optimistic compared with real-time forecasting.
+
+## 2026-12-11 · Leakage guards
+- **Done:** (1) forecasters only receive the as-of slice of one location, never the panel; (2)
+  the runner raises `LeakageError` if a slice contains a week ending after the cutoff; (3)
+  observed targets are attached after forecasting; (4) the MASE scale and the interval
+  calibration use only weeks that ended before the origin. Tests: a spy forecaster sees exactly
+  the weeks up to t−7 (T-EVAL-1); corrupting every week from t on leaves all models' forecasts
+  bit-identical, physics included (T-EVAL-2); the guard trips if `filter_as_of` is bypassed
+  (T-EVAL-3); intervals at t do not change when later observations change.
+- **Why:** the plan's "no data leakage", made checkable.
+
+## 2026-12-11 · Baselines scored
+- **Done:** `naive` (last observed value, if it is at most 4 weeks old), `seasonal_naive`
+  (same week 52 weeks earlier; flu and dengue only) and `physics` (Step 2).
+- **Why:** naive is the reference for MASE and relative MAE. Seasonal naive is a free and
+  strong reference for seasonal diseases, so the physics model's seasonality has something to
+  beat. LightGBM, LSTM, PatchTST and the foundation models remain Step 6.
+
+## 2026-12-11 · Metrics
+- **Done:** MAE in counts per location; MASE = absolute error / mean absolute one-week change of
+  the location's history before the origin (Hyndman & Koehler, with a scale that moves with the
+  origin); relative MAE = geometric mean over locations of MAE / naive MAE; share of forecasts
+  beating naive. Models are compared only on cells where every model of the disease has a
+  forecast and the target week was observed.
+- **Why:** counts differ by four orders of magnitude between countries, so pooled MAE would only
+  measure Brazil and the USA. MASE and the geometric-mean ratio are scale free. A fixed common
+  set stops a model from looking good by skipping hard origins (physics has no forecast when its
+  window has fewer than 4 non-zero weeks).
+
+## 2026-12-11 · Prediction intervals
+- **Done:** split-conformal intervals on a sliding window. For model m, disease d, horizon h at
+  origin t, take log errors `log1p(obs) − log1p(point)` of earlier forecasts (all locations of d)
+  whose target week ended before t and lies within the last 104 weeks; the 50% and 95% intervals
+  are `point · exp(error quantiles)` on the log1p scale. Fewer than 20 past errors: no interval.
+- **Why:** neither naive nor the least-squares physics fit has a predictive distribution, and a
+  parameter-uncertainty band from the Jacobian would ignore model error, which dominates here.
+  Empirical errors give the same treatment to every model, including the Step 6 baselines, and
+  are causal. Errors are pooled over locations because the log scale makes them comparable and
+  a location alone gives too few errors early on.
+
+## 2026-12-11 · Wave phases
+- **Done:** each target week is labelled growth, peak, decline or low from the smoothed observed
+  series (3-week centred mean of log1p counts; peak = within ±1 week of a local maximum above 30%
+  of the local 53-week maximum; low = below 10% of it; otherwise the sign of the 2-week slope).
+- **Why:** turning points are where Step 2 saw the physics model fail. The labels use centred
+  windows, i.e. future data, which is fine because they only slice scores and are never inputs.
