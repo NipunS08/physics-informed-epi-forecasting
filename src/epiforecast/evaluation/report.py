@@ -1,0 +1,352 @@
+"""Turn backtest point forecasts into scored tables, a markdown report and figures."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from epiforecast.evaluation.backtest import ok_history
+from epiforecast.evaluation.config import BacktestConfig
+from epiforecast.evaluation.intervals import add_intervals, level_name
+from epiforecast.evaluation.metrics import common_set, location_mae, score, summarize
+from epiforecast.evaluation.phases import PHASES, label_panel
+
+OBSERVED = "#6b6b6b"
+MODEL_COLORS = {"naive": "#9a9a9a", "seasonal_naive": "#2a9d8f", "physics": "#f47230"}
+MODEL_ORDER = ["naive", "seasonal_naive", "physics"]
+
+
+def evaluate(forecasts: pd.DataFrame, panel: pd.DataFrame, cfg: BacktestConfig) -> pd.DataFrame:
+    """Intervals, scores and wave-phase labels for every forecast row."""
+    lag = cfg.reporting_lag_weeks
+    fc = add_intervals(forecasts, cfg.intervals, lag_weeks=lag)
+    hist = ok_history(panel)
+    scored = score(fc, hist, cfg.intervals.levels, lag_weeks=lag)
+    phases = label_panel(hist, cfg.phases)
+    return scored.merge(phases, on=["disease", "location", "target_week"], how="left")
+
+
+def _fmt(v: Any, digits: int = 3) -> str:
+    if v is None or (isinstance(v, float) and not math.isfinite(v)):
+        return "-"
+    if isinstance(v, float):
+        return f"{v:.{digits}g}" if abs(v) < 1000 else f"{v:,.0f}"
+    return str(v)
+
+
+def _md_table(df: pd.DataFrame, cols: Sequence[str], headers: Sequence[str]) -> str:
+    lines = ["| " + " | ".join(headers) + " |", "|" + "|".join("---" for _ in headers) + "|"]
+    for _, r in df.iterrows():
+        lines.append("| " + " | ".join(_fmt(r[c]) for c in cols) + " |")
+    return "\n".join(lines)
+
+
+def _sort_models(df: pd.DataFrame) -> pd.DataFrame:
+    order = {m: i for i, m in enumerate(MODEL_ORDER)}
+    return (
+        df.assign(_o=df["model"].map(order))
+        .sort_values([c for c in ["disease", "phase", "horizon"] if c in df.columns] + ["_o"])
+        .drop(columns="_o")
+    )
+
+
+def _style(ax: Any) -> None:
+    ax.grid(axis="y", color="#e6e6e6", lw=0.6)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.tick_params(labelsize=8)
+
+
+def _legend(axes: Any, **kwargs: Any) -> None:
+    """One legend on the first panel with every label used in any panel."""
+    seen: dict[str, Any] = {}
+    for ax in np.ravel(axes):
+        for h, lab in zip(*ax.get_legend_handles_labels(), strict=True):
+            seen.setdefault(lab, h)
+    if seen:
+        np.ravel(axes)[0].legend(list(seen.values()), list(seen), frameon=False, **kwargs)
+
+
+def plot_horizon(summary: pd.DataFrame, out: Path) -> Path:
+    """MASE by horizon, one panel per disease, one line per model."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    diseases = list(dict.fromkeys(summary["disease"]))
+    fig, axes = plt.subplots(1, len(diseases), figsize=(3.6 * len(diseases), 3.0), squeeze=False)
+    for ax, d in zip(axes[0], diseases, strict=True):
+        s = summary[summary["disease"] == d]
+        for m in MODEL_ORDER:
+            sm = s[s["model"] == m].sort_values("horizon")
+            if sm.empty:
+                continue
+            ax.plot(sm["horizon"], sm["mase"], "-o", ms=4, lw=1.8, color=MODEL_COLORS[m], label=m)
+        ax.set_title(d, fontsize=10, loc="left")
+        ax.set_xticks(sorted(s["horizon"].unique()))
+        ax.set_xlabel("weeks ahead", fontsize=9)
+        ax.set_ylim(bottom=0)
+        _style(ax)
+    axes[0, 0].set_ylabel("MASE (lower is better)", fontsize=9)
+    _legend(axes, fontsize=8)
+    fig.tight_layout()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=130)
+    plt.close(fig)
+    return out
+
+
+def plot_phase(phase_summary: pd.DataFrame, out: Path) -> Path:
+    """Relative MAE vs naive by wave phase (all horizons), one panel per disease."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    s = phase_summary[phase_summary["model"] != "naive"]
+    diseases = list(dict.fromkeys(phase_summary["disease"]))
+    fig, axes = plt.subplots(1, len(diseases), figsize=(3.6 * len(diseases), 3.0), squeeze=False)
+    for ax, d in zip(axes[0], diseases, strict=True):
+        sd = s[s["disease"] == d]
+        models = [m for m in MODEL_ORDER if m in set(sd["model"])]
+        x = np.arange(len(PHASES))
+        width = 0.8 / max(len(models), 1)
+        for i, m in enumerate(models):
+            sm = sd[sd["model"] == m].set_index("phase").reindex(PHASES)
+            ax.bar(x + i * width, sm["rel_mae"], width, color=MODEL_COLORS[m], label=m)
+        ax.axhline(1.0, color="#333333", lw=0.8, ls="--")
+        ax.set_xticks(x + width * (len(models) - 1) / 2)
+        ax.set_xticklabels(PHASES, fontsize=8)
+        ax.set_title(d, fontsize=10, loc="left")
+        _style(ax)
+    axes[0, 0].set_ylabel("MAE / naive MAE", fontsize=9)
+    _legend(axes, fontsize=8)
+    fig.tight_layout()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=130)
+    plt.close(fig)
+    return out
+
+
+def plot_examples(
+    scored: pd.DataFrame, panel_hist: pd.DataFrame, picks: Sequence[tuple[str, str]], out: Path
+) -> Path:
+    """Observed counts with each model's 4-week-ahead forecasts and the physics model's
+    95% interval, one row per (disease, location) pick. Log y axis."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    h = int(scored["horizon"].max())
+    fig, axes = plt.subplots(len(picks), 1, figsize=(10, 2.3 * len(picks) + 0.4), squeeze=False)
+    for ax, (d, loc) in zip(axes[:, 0], picks, strict=True):
+        s = scored[
+            (scored["disease"] == d) & (scored["location"] == loc) & (scored["horizon"] == h)
+        ]
+        if s.empty:
+            continue
+        t0, t1 = s["target_week"].min(), s["target_week"].max()
+        obs = panel_hist[
+            (panel_hist["disease"] == d)
+            & (panel_hist["location"] == loc)
+            & panel_hist["week_start"].between(t0, t1)
+        ]
+        ax.plot(
+            obs["week_start"],
+            obs["target"].clip(lower=1),
+            ".",
+            ms=2.5,
+            color=OBSERVED,
+            label="observed",
+        )
+        phys = s[s["model"] == "physics"].sort_values("target_week")
+        if "lo_95" in phys and phys["lo_95"].notna().any():
+            ax.fill_between(
+                phys["target_week"],
+                phys["lo_95"].clip(lower=1),
+                phys["hi_95"].clip(lower=1),
+                color=MODEL_COLORS["physics"],
+                alpha=0.15,
+                lw=0,
+                label="physics 95% interval",
+            )
+        for m in MODEL_ORDER:
+            sm = s[s["model"] == m].sort_values("target_week")
+            if sm.empty:
+                continue
+            ax.plot(
+                sm["target_week"],
+                sm["point"].clip(lower=1),
+                "-",
+                lw=1.1,
+                color=MODEL_COLORS[m],
+                label=f"{m} ({h} wk ahead)",
+            )
+        ax.set_yscale("log")
+        ax.set_ylabel(f"{d}\n{loc}", rotation=0, ha="right", va="center", fontsize=9)
+        _style(ax)
+    _legend(axes, loc="upper left", fontsize=7, ncol=4)
+    fig.tight_layout()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out, dpi=130)
+    plt.close(fig)
+    return out
+
+
+def write_report(
+    scored: pd.DataFrame,
+    panel: pd.DataFrame,
+    cfg: BacktestConfig,
+    out_dir: Path,
+    *,
+    header: str = "",
+    figures: bool = True,
+) -> Path:
+    levels = cfg.intervals.levels
+    names = [level_name(lv) for lv in levels]
+    common = common_set(scored)
+    by_h = _sort_models(summarize(common, ["disease", "horizon"], levels))
+    by_phase = _sort_models(
+        summarize(common[common["phase"].notna()], ["disease", "phase"], levels)
+    )
+    overall = _sort_models(summarize(common, ["disease"], levels))
+    by_h.to_csv(out_dir / "summary_by_horizon.csv", index=False, float_format="%.6g")
+    by_phase.to_csv(out_dir / "summary_by_phase.csv", index=False, float_format="%.6g")
+
+    cov_cols = [f"cov_{n}" for n in names]
+    cov_heads = [f"{n}% cov." for n in names]
+    lines = ["# Step 3: rolling-origin backtest", ""]
+    if header:
+        lines += [header, ""]
+    lines += [
+        "## Setup",
+        "",
+        f"- Horizons 1 to {cfg.horizons} weeks; horizon 1 is the week that starts on the origin "
+        "(a Monday). At each origin a model sees only weeks that ended before it "
+        f"(`filter_as_of`, reporting lag {cfg.reporting_lag_weeks} weeks).",
+        "- Models: `naive` (last observed value), `seasonal_naive` (same week last year; flu "
+        "and dengue), `physics` (the Step 2 model refitted at every origin on the last "
+        "12 (COVID) or 52 (flu, dengue) weeks, then run forward).",
+        "- MASE: absolute error / in-sample MAE of the one-week naive forecast, using the "
+        "location's history before the origin. Relative MAE: geometric mean over locations of "
+        "MAE / naive MAE (< 1 beats naive). Beats naive: share of forecasts with a smaller "
+        "absolute error than naive.",
+        f"- Intervals ({', '.join(n + '%' for n in names)}): quantiles of past log errors of "
+        f"the same model, disease and horizon, from target weeks observed before the origin "
+        f"(last {cfg.intervals.calibration_weeks} weeks, at least "
+        f"{cfg.intervals.min_errors} errors). Coverage should match the nominal level.",
+        "- Models are compared on a common set: the (location, origin, horizon) cells where "
+        "every model of the disease has a forecast and the target week was observed.",
+        "",
+        "| disease | locations | origins | step (weeks) | first origin | last origin |",
+        "|---|---|---:|---:|---|---|",
+    ]
+    for d, dc in cfg.diseases.items():
+        if d not in set(scored["disease"]):
+            continue
+        cut = dc.origins.cutoffs()
+        locs = sorted(scored[scored["disease"] == d]["location"].unique())
+        lines.append(
+            f"| {d} | {', '.join(locs)} | {len(cut)} | {dc.origins.step} | "
+            f"{cut[0].date()} | {cut[-1].date()} |"
+        )
+    lines += ["", "## Overall (all horizons)", ""]
+    lines.append(
+        _md_table(
+            overall,
+            ["disease", "model", "n", "mase", "rel_mae", "beats_naive", *cov_cols],
+            ["disease", "model", "forecasts", "MASE", "rel. MAE", "beats naive", *cov_heads],
+        )
+    )
+    lines += ["", "## By horizon", ""]
+    if figures:
+        plot_horizon(by_h, out_dir / "figures" / "mase_by_horizon.png")
+        lines += ["![MASE by horizon](figures/mase_by_horizon.png)", ""]
+    lines.append(
+        _md_table(
+            by_h,
+            ["disease", "horizon", "model", "n", "mase", "rel_mae", "beats_naive", *cov_cols],
+            ["disease", "h", "model", "forecasts", "MASE", "rel. MAE", "beats naive", *cov_heads],
+        )
+    )
+    lines += [
+        "",
+        "## By wave phase (all horizons)",
+        "",
+        "Phase of the target week, from the smoothed observed series (see "
+        "`epiforecast/evaluation/phases.py`): **growth**, **peak** (±1 week of a local "
+        "maximum), **decline**, **low** (< 10% of the local wave height). Labels look at the "
+        "whole series and are used only to slice scores, never as inputs.",
+        "",
+    ]
+    if figures:
+        plot_phase(by_phase, out_dir / "figures" / "rel_mae_by_phase.png")
+        lines += ["![relative MAE by phase](figures/rel_mae_by_phase.png)", ""]
+    lines.append(
+        _md_table(
+            by_phase,
+            ["disease", "phase", "model", "n", "mase", "rel_mae", "beats_naive", *cov_cols],
+            [
+                "disease",
+                "phase",
+                "model",
+                "forecasts",
+                "MASE",
+                "rel. MAE",
+                "beats naive",
+                *cov_heads,
+            ],
+        )
+    )
+
+    # physics availability
+    phys = scored[scored["model"] == "physics"]
+    if len(phys):
+        lines += ["", "## Physics forecasts that could not be made", ""]
+        per_origin = phys.drop_duplicates(["disease", "location", "origin"])
+        failed = per_origin[per_origin["point"].isna()]
+        lines.append(
+            f"{len(failed)} of {len(per_origin)} physics origins have no forecast "
+            "(window with too few usable or non-zero weeks, mostly after reporting stopped):"
+        )
+        lines.append("")
+        reason = (
+            failed["note"]
+            .str.replace(r"^\w+ [\w-]*: ", "", regex=True)
+            .str.replace(r"\d+ (usable )?weeks", "few weeks", regex=True)
+        )
+        counts = failed.assign(reason=reason).groupby(["disease", "reason"]).size()
+        for row in counts.reset_index(name="n").itertuples(index=False):
+            lines.append(f"- {row.disease}: {row.n} x {row.reason}")
+
+    lines += ["", "## MAE in counts by location (horizons 1 and 4)", ""]
+    lm = location_mae(common)
+    models_present = [m for m in MODEL_ORDER if m in lm.columns]
+    hs = sorted({1, cfg.horizons})
+    lines.append(
+        _md_table(
+            lm[lm["horizon"].isin(hs)],
+            ["disease", "location", "horizon", *models_present],
+            ["disease", "location", "h", *models_present],
+        )
+    )
+    if figures:
+        hist = ok_history(panel)
+        picks = [(d, "BRA") for d in cfg.diseases if d in set(scored["disease"])]
+        plot_examples(scored, hist, picks, out_dir / "figures" / "examples_bra.png")
+        lines += [
+            "",
+            "## Example: Brazil, 4 weeks ahead",
+            "",
+            "![Brazil 4-week-ahead forecasts](figures/examples_bra.png)",
+        ]
+    path = out_dir / "README.md"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path

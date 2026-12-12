@@ -1,0 +1,36 @@
+# Step 3 rolling-origin backtest (schema: epiforecast/evaluation/config.py).
+# Every forecast origin is a Monday cutoff: a model sees only weeks that ENDED before it
+# (data.schema.filter_as_of) and forecasts the next `horizons` weeks (horizon 1 = the week
+# starting on the cutoff). The physics model is refitted at every origin with the Step 2
+# settings in configs/fitting.yaml (loss, initial state, overrides, start grid, n_starts).
+schema_version: 1
+horizons: 4
+reporting_lag_weeks: 0       # extra most-recent weeks withheld at each origin (no vintages yet)
+max_staleness_weeks: 4       # naive needs an observation in the last 4 weeks before the cutoff
+intervals:
+  levels: [0.5, 0.95]        # central intervals, from past errors on the log1p scale
+  calibration_weeks: 104     # errors whose target weeks fall in the 2 years before the origin
+  min_errors: 20             # fewer past errors -> no interval at that origin
+phases:
+  smooth_weeks: 3            # centred moving average of log1p counts (labels only)
+  reference_weeks: 53        # centred window for the local maximum
+  low_level: 0.1             # below 10% of the local maximum = low
+  peak_level: 0.3            # local maxima above 30% of the local maximum are peaks
+  peak_halfwidth: 1          # weeks either side of a peak labelled peak
+diseases:
+  covid:
+    countries: [BRA, COL, PER, IND, MEX, USA, CAN, RUS, CHN]
+    # 12-week fit window as in Step 2; origins weekly until reporting thinned out.
+    fit_weeks: 12
+    origins: { start: 2020-05-25, end: 2023-12-25, step: 1 }
+    models: [naive, physics]
+  flu:
+    countries: [BRA, COL, PER, IND, MEX, USA, CAN, RUS, CHN]
+    fit_weeks: 52
+    origins: { start: 2011-01-03, end: 2026-11-02, step: 4 }
+    models: [naive, seasonal_naive, physics]
+  dengue:
+    countries: [BRA, COL, PER]
+    fit_weeks: 52
+    origins: { start: 2015-01-05, end: 2025-12-01, step: 4 }
+    models: [naive, seasonal_naive, physics]

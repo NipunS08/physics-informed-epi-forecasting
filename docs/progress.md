@@ -123,3 +123,55 @@ in `docs/decisions.md`, "Step 2" section).
    (some at bounds) should not be read as reporting rates. Predictions are what is evaluated.
 
 Full run: ~12 min of wall time on 8 workers when the machine is idle (`make fit`).
+
+# Step 3 progress (evaluation, plan week 5)
+
+Scope from the plan: *rolling backtest (1–4 weeks ahead), MAE / MASE / interval coverage, results
+by wave phase and by disease, no data leakage*. Choices in `docs/decisions.md` ("Step 3").
+
+- [x] Rolling-origin backtest on as-of data (`evaluation/backtest.py`), horizons 1–4,
+  `configs/backtest.yaml`; COVID weekly origins, flu and dengue every 4 weeks
+- [x] Models: naive, seasonal naive (flu, dengue), Step 2 physics refitted at every origin
+- [x] Metrics: MAE (counts, per location), MASE (origin-dated scale), relative MAE vs naive,
+  share beating naive, on a common set of cells (`evaluation/metrics.py`)
+- [x] Split-conformal 50% / 95% intervals from past errors, coverage and width
+  (`evaluation/intervals.py`)
+- [x] Wave-phase labels (growth, peak, decline, low) and results by phase (`evaluation/phases.py`)
+- [x] Leakage tests T-EVAL-1/2/3 (spy forecaster, future-corruption invariance incl. physics,
+  guard), causal intervals and MASE scales; 16 tests in `tests/unit/test_evaluation.py`
+- [x] Report, figures, `epiforecast backtest` / `make backtest`, `--rescore`, progress lines
+- [x] Full run: 41,040 forecast rows (COVID 9 × 188 origins, flu 9 × 207, dengue 3 × 143) in
+  `reports/backtest/`; 136 of 3,984 physics origins had no usable fit window
+- [x] Lint clean; 213 tests pass offline (~50 s); CI green
+
+## What the backtest shows (2026-12-11 snapshot)
+
+Relative MAE = geometric mean over locations of MAE / naive MAE (< 1 beats naive).
+
+| disease | physics rel. MAE h=1 | h=4 | seasonal naive h=1 | h=4 | physics beats naive | physics 50% / 95% coverage |
+|---|---:|---:|---:|---:|---:|---:|
+| COVID | 1.28 | 2.07 | – | – | 44% | 0.44 / 0.90 |
+| flu | 1.36 | 1.86 | 3.33 | 1.42 | 42% | 0.51 / 0.94 |
+| dengue | 1.47 | 1.23 | 6.45 | 2.49 | 38% | 0.46 / 0.91 |
+
+1. **Naive is the strongest baseline at every horizon for every disease.** Physics wins 38–45% of
+   individual forecasts but its misses are larger, so its MAE is 1.2–2.1× naive. This confirms
+   the Step 2 out-of-window check on every origin and all 9 countries.
+2. **The physics gap grows with horizon for COVID and flu**, not for dengue, where physics is
+   closest to naive (1.14 at 3 weeks) and beats seasonal naive at every horizon.
+3. **Turning points are the failure.** COVID physics ties naive during growth (1.02) and in low
+   stretches (1.03) but is 2.55× worse in declines and 1.45× at peaks: a constant-β fit keeps the
+   last trend going. Flu physics is worst at peaks (1.99). This is the case for β(t) learned from
+   inputs in Step 5.
+4. **Seasonal naive is weak**: year-to-year differences in timing and size are too large; it only
+   approaches naive for flu at 4 weeks.
+5. **Conformal intervals are calibrated on average** (50%: 0.44–0.51, 95%: 0.88–0.95) but too
+   narrow in low phases (physics 95% coverage 0.85 COVID, 0.75 dengue), because errors are pooled
+   over phases and locations. Step 6+ models get the same intervals, so the comparison stays fair.
+6. **Mean MASE is outlier-heavy** (COVID peaks reach MASE 40 for naive, because the scale comes
+   from quieter history); relative MAE is the headline comparison.
+7. **COVID-era flu** (2020–2021) produced a few extreme physics forecasts (BRA up to 3·10⁶ against
+   observed near zero); they are included, not filtered.
+
+Full run: ~1 h 55 min on 8 workers (`make backtest`); re-scoring saved forecasts takes ~20 s
+(`epiforecast backtest --rescore`).

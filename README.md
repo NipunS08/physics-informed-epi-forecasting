@@ -89,6 +89,18 @@ result = fit_window(problem, data, cfg.defaults)
 forecast(problem, result, horizon_weeks=4)
 ```
 
+## Rolling backtest (Step 3)
+
+```bash
+make backtest       # every origin in configs/backtest.yaml -> reports/backtest/ (~2 h, 8 workers)
+uv run epiforecast backtest --diseases covid --countries BRA --workers 4
+uv run epiforecast backtest --rescore    # re-score saved forecasts without refitting
+```
+
+At each Monday origin every model sees only weeks that ended before it and forecasts 1–4 weeks
+ahead. Scores: MAE, MASE, relative MAE vs naive, 50%/95% interval coverage (intervals from past
+errors), by disease, horizon and wave phase. Leakage rules and choices: `docs/decisions.md`.
+
 ## Tests
 
 ```bash
@@ -101,15 +113,16 @@ make test-network   # live smoke tests against every source (opt-in)
 ## Repository layout
 
 ```
-configs/                 disease YAMLs (covid, flu, dengue), countries.yaml, fitting.yaml
+configs/                 disease YAMLs (covid, flu, dengue), countries.yaml, fitting.yaml, backtest.yaml
 src/epiforecast/config   Pydantic schema + loader (config_hash)
 src/epiforecast/models   backend shim, ParameterSpec, transmission + rate registries, builder
 src/epiforecast/data     raw cache, ISO-week utilities, schema, sources/, panel builder, coverage
 src/epiforecast/fitting  Step 2: observation model, losses, multi-start fitter, runner, report
-src/epiforecast/cli.py   epiforecast build-data | coverage | show-model | fit
+src/epiforecast/evaluation  Step 3: as-of backtest, forecasters, intervals, MASE, phases, report
+src/epiforecast/cli.py   epiforecast build-data | coverage | show-model | fit | backtest
 tests/                   unit, integration (ODE dynamics), e2e (fixtures → panel), network
 docs/                    standard format, data sources, decisions, legacy audit, benchmarks
-reports/                 coverage reports and Step 2 fits (generated, committed per snapshot)
+reports/                 coverage, Step 2 fits, Step 3 backtest (generated, committed per snapshot)
 ```
 
 ## Adding a disease
