@@ -227,3 +227,68 @@ Relative MAE vs naive (geometric mean over locations, < 1 beats naive), all hori
 
 Full baseline run: ~9.5 min on 8 workers (`make baselines`, 56 CPU-minutes; Chronos on flu is the
 longest single job, ~9 min). The full `make backtest` (all models) is about 2 h because of physics.
+
+# Step 5 progress (physics-informed models, plan weeks 7–9)
+
+Scope from the plan: *PINN (reference), neural ODE with β = NN(inputs) (main model), hybrid
+(optional). COVID first, then flu and dengue via config.* Choices in `docs/decisions.md`
+("Step 5").
+
+- [x] `neural` transmission kind; every disease's config ODE runs with β supplied by a network
+  (`physics_informed/spec.py`), no disease-specific code
+- [x] Neural ODE (`physics_informed/neural_ode.py`): GRU encoder → initial state + β(t) =
+  NN(h, t, time of year) → torchdiffeq RK4 → change in weekly incidence; global per disease,
+  retrained in the Step 4 blocks; inputs COVID stringency + vaccination, flu temperature + time
+  of year, dengue temperature + rainfall + time of year (as of the cutoff only)
+- [x] COVID first (2 min run), then flu and dengue by config only
+- [x] PINN reference (`physics_informed/pinn.py`): fitted per location and origin; `pinn` (ODE
+  rollout from the PINN's end state) and `pinn_extrap` (the network extrapolated)
+- [x] Covariates joined onto the panel before the as-of cut; T-EVAL-2 corrupts covariates too
+- [x] Settings chosen on development periods only; the report scores dev and test separately
+- [x] 15 new tests in `tests/unit/test_physics_informed.py` (solver vs LSODA, adjoint = backprop,
+  flat start, covariate windows, leakage, PINN recovers a synthetic β, end to end)
+- [x] Full run: 168,528 forecast rows; common set unchanged (COVID 6,250, flu 7,188, dengue
+  1,612 cells per model)
+- [ ] Hybrid model: not built (first in the plan's cut order)
+
+## What the backtest shows (2026-12-12 snapshot)
+
+Relative MAE vs naive (geometric mean over locations, < 1 beats naive), all horizons, with the
+best Step 4 baselines:
+
+| model | COVID | flu | dengue | COVID test | flu test | dengue test |
+|---|---:|---:|---:|---:|---:|---:|
+| lightgbm (best trained baseline) | 0.92 | 0.78 | 0.82 | 0.88 | 0.78 | 0.78 |
+| chronos | 0.83 | **0.73** | **0.71** | 0.80 | **0.72** | **0.69** |
+| timesfm | **0.77** | 0.80 | 0.80 | **0.75** | 0.80 | 0.79 |
+| **neural_ode** | 0.89 | 0.84 | 0.77 | 0.83 | 0.81 | 0.73 |
+| pinn | 1.64 | 2.76 | 1.53 | 1.87 | 2.87 | 1.54 |
+| pinn_extrap | 0.87 | 1.29 | 1.39 | 0.83 | 1.28 | 1.40 |
+
+"Test" = origins after the development period (COVID from 2021-07, flu from 2015, dengue from
+2017), which played no part in any choice.
+
+1. **The neural ODE does not beat the foundation models.** It is 6–17% behind the best zero-shot
+   model for each disease (COVID 0.89 vs TimesFM 0.77, flu 0.84 vs Chronos 0.73, dengue 0.77 vs
+   Chronos 0.71). Caveat from Step 4: those models may have seen these public series in
+   pretraining.
+2. **It is the best model trained here for COVID and dengue**, beating LightGBM (COVID 0.89 vs
+   0.92, test 0.83 vs 0.88; dengue 0.77 vs 0.82), the LSTM and PatchTST, and it beats constant-β
+   physics everywhere by a wide margin (COVID 0.89 vs 1.77). For flu it is behind LightGBM (0.84
+   vs 0.78), mostly at 4 weeks (0.88 vs 0.76) and at peaks (1.09).
+3. **Where physics failed, the neural ODE mostly fixes it**: in COVID declines it goes from 2.55
+   (physics) to 0.78, and in low stretches it is the best COVID model (0.55). Growth is its weak
+   phase for COVID (1.08): a time-varying β still has to be predicted from the past.
+4. **Data-starved early COVID is hard**: on the COVID development period (first year) it is worse
+   than naive (1.26), as are all trained models (LightGBM 1.13).
+5. **The PINN reference is poor as a forecaster, but not in the textbook way.** Running the ODE on
+   from the PINN's end state with β held (`pinn`) is worse than constant-β physics for flu (2.76)
+   and as bad for COVID (1.64): β at the window edge is the least constrained value. The network's
+   own extrapolation (`pinn_extrap`) is much better for COVID (0.87, close to the neural ODE)
+   because the tanh network continues the recent trend smoothly, but fails for the seasonal
+   diseases (flu 1.29, dengue 1.39), where it cannot turn a season around.
+6. **Intervals stay calibrated** for the new models (50%: 0.45–0.51, 95%: 0.91–0.94).
+
+Run cost: neural ODE ~2 min (COVID) and ~10 min (all) on 8 workers; the full Step 5 run with the
+PINN (one fit per location and origin, ~2.5 s for 12 weeks) took 54.5 min (`make
+physics-informed`).

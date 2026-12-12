@@ -1,4 +1,4 @@
-.PHONY: install install-all install-baselines lint test test-network data data-offline coverage fit backtest baselines
+.PHONY: install install-all install-baselines lint test test-network data data-offline coverage fit backtest baselines physics-informed
 install:      ; uv sync --extra dev
 install-all:  ; uv sync --extra dev --extra torch
 install-baselines: ; uv sync --extra dev --extra torch --extra baselines
@@ -17,3 +17,6 @@ backtest:     ; uv run epiforecast backtest --workers 8
 BASELINES = lightgbm lstm patchtst chronos timesfm
 TORCH_LIB = $(shell .venv/bin/python -c "import torch, pathlib; print(pathlib.Path(torch.__file__).parent / 'lib')" 2>/dev/null)
 baselines:    ; DYLD_FALLBACK_LIBRARY_PATH="$(TORCH_LIB)" .venv/bin/python -m epiforecast.cli backtest --workers 8 --models $(BASELINES)
+# Step 5: the neural ODE (main model) and the PINN reference, keeping every other saved row.
+STEP5 = neural_ode pinn pinn_extrap
+physics-informed: ; uv run epiforecast backtest --workers 8 --models $(STEP5)

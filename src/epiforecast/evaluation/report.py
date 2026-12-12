@@ -26,9 +26,12 @@ MODEL_COLORS = {
     "patchtst": "#c44e52",
     "chronos": "#55a868",
     "timesfm": "#d4a017",
+    "neural_ode": "#1b1b1b",
+    "pinn": "#a0522d",
+    "pinn_extrap": "#d2a679",
 }
 MODEL_ORDER = list(MODEL_COLORS)
-EXAMPLE_MODELS = ["naive", "physics", "lightgbm", "chronos"]  # lines in the example figure
+EXAMPLE_MODELS = ["naive", "physics", "lightgbm", "chronos", "neural_ode"]  # example figure
 
 
 def evaluate(forecasts: pd.DataFrame, panel: pd.DataFrame, cfg: BacktestConfig) -> pd.DataFrame:
@@ -210,6 +213,29 @@ def plot_examples(
     return out
 
 
+def _period_table(common: pd.DataFrame, cfg: BacktestConfig, levels: Sequence[float]) -> str | None:
+    """Markdown table of relative MAE per disease and model on the dev and test periods."""
+    dev_end = {d: dc.dev_end for d, dc in cfg.diseases.items() if dc.dev_end is not None}
+    c = common[common["disease"].isin(list(dev_end))].copy()
+    if c.empty:
+        return None
+    ends = c["disease"].map({d: pd.Timestamp(v) for d, v in dev_end.items()})
+    c["period"] = np.where(pd.to_datetime(c["origin"]) < ends, "dev", "test")
+    s = summarize(c, ["disease", "period"], levels)
+    wide = s.pivot_table(index=["disease", "model"], columns="period", values="rel_mae")
+    n = s.pivot_table(index=["disease", "model"], columns="period", values="n")
+    wide = wide.join(n, rsuffix="_n").reset_index()
+    for col in ("dev", "test", "dev_n", "test_n"):
+        if col not in wide:
+            wide[col] = np.nan
+    wide = _sort_models(wide)
+    return _md_table(
+        wide,
+        ["disease", "model", "dev_n", "dev", "test_n", "test"],
+        ["disease", "model", "dev forecasts", "dev rel. MAE", "test forecasts", "test rel. MAE"],
+    )
+
+
 def write_report(
     scored: pd.DataFrame,
     panel: pd.DataFrame,
@@ -232,7 +258,7 @@ def write_report(
 
     cov_cols = [f"cov_{n}" for n in names]
     cov_heads = [f"{n}% cov." for n in names]
-    lines = ["# Rolling-origin backtest (Steps 3 and 4)", ""]
+    lines = ["# Rolling-origin backtest (Steps 3 to 5)", ""]
     if header:
         lines += [header, ""]
     lines += [
@@ -253,7 +279,17 @@ def write_report(
         f"`chronos` ({cfg.zero_shot.chronos_checkpoint}) and `timesfm` "
         f"({cfg.zero_shot.timesfm_checkpoint}) are pretrained foundation models used zero-shot "
         "(median forecast from up to "
-        f"{cfg.zero_shot.context_weeks} weeks of raw as-of counts). No model uses covariates.",
+        f"{cfg.zero_shot.context_weeks} weeks of raw as-of counts). No Step 4 model uses "
+        "covariates.",
+        "- Step 5 physics-informed models: `neural_ode` (main model) is the disease's "
+        "compartment ODE with beta(t) = NN(inputs), global per disease, retrained in the same "
+        "blocks and trained through the ODE solver on the same loss; its inputs are the as-of "
+        "case window, the disease's covariates up to the origin (COVID stringency and "
+        "vaccination, flu temperature, dengue temperature and rainfall) and, for flu and "
+        "dengue, the time of year. `pinn` and `pinn_extrap` are the reference: a "
+        "physics-informed network fitted per location and origin on the same window as "
+        "`physics`; `pinn` runs the ODE on from its end state with beta held, `pinn_extrap` "
+        "evaluates the network past the window.",
         "- MASE: absolute error / in-sample MAE of the one-week naive forecast, using the "
         "location's history before the origin. Relative MAE: geometric mean over locations of "
         "MAE / naive MAE (< 1 beats naive). Beats naive: share of forecasts with a smaller "
@@ -285,6 +321,20 @@ def write_report(
             ["disease", "model", "forecasts", "MASE", "rel. MAE", "beats naive", *cov_heads],
         )
     )
+    periods = _period_table(common, cfg, levels)
+    if periods is not None:
+        lines += [
+            "",
+            "## Development and test periods (all horizons)",
+            "",
+            "Step 5 settings were chosen on the development period only (origins before "
+            + ", ".join(
+                f"{d} {dc.dev_end}" for d, dc in cfg.diseases.items() if dc.dev_end is not None
+            )
+            + "); the test period is untouched by those choices. Relative MAE vs naive:",
+            "",
+            periods,
+        ]
     lines += ["", "## By horizon", ""]
     if figures:
         plot_horizon(by_h, out_dir / "figures" / "mase_by_horizon.png")

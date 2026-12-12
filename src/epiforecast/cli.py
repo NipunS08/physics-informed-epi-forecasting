@@ -229,6 +229,12 @@ def _backtest(args: argparse.Namespace) -> int:
         fc["note"] = fc["note"].astype(object).where(fc["note"].notna(), "")
         return fc
 
+    def _covariates() -> pd.DataFrame | None:
+        from epiforecast.data.panel import read_covariates
+
+        path = paths.DATA_PROCESSED / "covariates.parquet"
+        return read_covariates(path) if path.is_file() else None
+
     if args.rescore:
         fc = _saved()
     else:
@@ -245,6 +251,7 @@ def _backtest(args: argparse.Namespace) -> int:
             workers=args.workers,
             progress=print_progress,
             models=args.models,
+            covariates=_covariates(),
         )
         if args.models and raw_path.is_file():
             old = _saved()

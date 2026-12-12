@@ -14,10 +14,22 @@ from epiforecast.config.loader import ConfigError, _format_validation_error, _re
 from epiforecast.config.schema import _Strict
 
 ModelName = Literal[
-    "naive", "seasonal_naive", "physics", "lightgbm", "lstm", "patchtst", "chronos", "timesfm"
+    "naive",
+    "seasonal_naive",
+    "physics",
+    "lightgbm",
+    "lstm",
+    "patchtst",
+    "chronos",
+    "timesfm",
+    "neural_ode",
+    "pinn",
+    "pinn_extrap",
 ]
-LOCAL_MODELS: tuple[str, ...] = ("naive", "seasonal_naive", "physics")  # one location at a time
-TRAINED_MODELS: tuple[str, ...] = ("lightgbm", "lstm", "patchtst")  # trained on all locations
+# one location at a time (pinn, pinn_extrap: Step 5 reference, one fit per location and origin)
+LOCAL_MODELS: tuple[str, ...] = ("naive", "seasonal_naive", "physics", "pinn", "pinn_extrap")
+# trained on all locations (neural_ode: Step 5 main model)
+TRAINED_MODELS: tuple[str, ...] = ("lightgbm", "lstm", "patchtst", "neural_ode")
 ZERO_SHOT_MODELS: tuple[str, ...] = ("chronos", "timesfm")  # pretrained, never trained here
 MODELS: tuple[str, ...] = LOCAL_MODELS + TRAINED_MODELS + ZERO_SHOT_MODELS
 
@@ -103,6 +115,30 @@ class PatchTSTConfig(NetTraining):
     dropout: float = Field(default=0.1, ge=0, lt=1)
 
 
+class NeuralODEConfig(NetTraining):
+    """Step 5 main model: the disease's compartment ODE with beta(t) = NN(inputs), trained
+    end to end through the ODE solver (torchdiffeq). The training loop is the Step 4 one."""
+
+    hidden: int = Field(default=32, ge=2)
+    solver: Literal["rk4", "euler", "midpoint", "dopri5"] = "rk4"
+    step_days: float = Field(default=1.0, gt=0)  # fixed-grid solvers
+    adjoint: bool = False  # backpropagate with the adjoint method instead of through the solver
+    clip_grad: float | None = Field(default=1.0, gt=0)
+
+
+class PINNConfig(_Strict):
+    """Step 5 reference: a physics-informed network fitted per location and origin on the
+    last `fit_weeks` (per disease). u(t) = NN(t) gives the compartments and beta(t); the loss is
+    the data misfit plus `physics_weight` times the ODE residual at daily collocation points."""
+
+    hidden: int = Field(default=32, ge=2)
+    layers: int = Field(default=2, ge=1)
+    steps: int = Field(default=1500, ge=1)
+    lr: float = Field(default=3e-3, gt=0)
+    physics_weight: float = Field(default=1.0, ge=0)
+    seed: int = 0
+
+
 class TrainedConfig(_Strict):
     """Settings of the models trained here (LightGBM, LSTM, PatchTST). Each is a global model
     per disease: trained on every location's as-of history at the first origin of a block of
@@ -114,6 +150,7 @@ class TrainedConfig(_Strict):
     lightgbm: LightGBMConfig = Field(default_factory=LightGBMConfig)
     lstm: LSTMConfig = Field(default_factory=LSTMConfig)
     patchtst: PatchTSTConfig = Field(default_factory=PatchTSTConfig)
+    neural_ode: NeuralODEConfig = Field(default_factory=NeuralODEConfig)
 
 
 class ZeroShotConfig(_Strict):
@@ -132,6 +169,13 @@ class DiseaseBacktest(_Strict):
     refit_weeks: int = Field(default=26, ge=1)  # trained models are retrained this often
     origins: OriginGrid
     models: list[ModelName] = Field(min_length=1)
+    # Step 5 neural ODE inputs: covariate columns (None = the disease config's non-calendar
+    # covariates) and whether beta may use the time of year of each forecast day.
+    ode_inputs: list[str] | None = None
+    ode_calendar: bool = True
+    # Step 5: origins before this date are the development period on which model settings
+    # were chosen; the report scores it separately from the (test) rest.
+    dev_end: date | None = None
 
     @model_validator(mode="after")
     def _check(self) -> DiseaseBacktest:
@@ -151,6 +195,7 @@ class BacktestConfig(_Strict):
     phases: PhaseConfig = Field(default_factory=PhaseConfig)
     trained: TrainedConfig = Field(default_factory=TrainedConfig)
     zero_shot: ZeroShotConfig = Field(default_factory=ZeroShotConfig)
+    pinn: PINNConfig = Field(default_factory=PINNConfig)
     diseases: dict[str, DiseaseBacktest] = Field(min_length=1)
 
     @model_validator(mode="after")

@@ -22,7 +22,7 @@ jobs:
       - run: make test
 
   torch:
-    name: torch parity (ubuntu / py3.12, CPU)
+    name: torch parity and Step 5 models (ubuntu / py3.12, CPU)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
