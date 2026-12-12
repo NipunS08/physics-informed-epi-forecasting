@@ -56,7 +56,10 @@ module = ["epiforecast.models.*", "epiforecast.data.schema"]
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["pyarrow.*", "matplotlib.*", "scipy.*", "torch.*", "lightgbm.*", "chronos.*", "timesfm.*"]
+module = [
+  "pyarrow.*", "matplotlib.*", "scipy.*", "torch.*", "torchdiffeq.*",
+  "lightgbm.*", "chronos.*", "timesfm.*",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

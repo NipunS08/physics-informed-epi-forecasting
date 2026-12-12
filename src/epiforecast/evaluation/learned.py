@@ -72,6 +72,7 @@ class _WindowPredictor:
     max_staleness_weeks: int
     min_obs: int
     note: str = ""
+    covariates: tuple[str, ...] | None = None  # Step 5: also build covariate windows
 
     def predict(self, requests: Sequence[Request]) -> list[Forecast]:
         out: list[Forecast | None] = [None] * len(requests)
@@ -88,6 +89,7 @@ class _WindowPredictor:
                 lag_weeks=self.lag_weeks,
                 max_staleness_weeks=self.max_staleness_weeks,
                 min_obs=self.min_obs,
+                covariates=self.covariates,
             )
             if c.note:
                 out[i] = _nan(len(targets), c.note)
@@ -121,6 +123,11 @@ class _Trained:
     def offsets(self) -> tuple[int, ...]:
         return tuple(range(1 + self.lag_weeks, 1 + self.lag_weeks + self.horizons))
 
+    @property
+    def input_covariates(self) -> tuple[str, ...] | None:
+        """Covariate columns the windows carry (None: target only, as in Step 4)."""
+        return None
+
     def _predictor(self, regressor: _Regressor | None, note: str = "") -> _WindowPredictor:
         return _WindowPredictor(
             regressor,
@@ -129,6 +136,7 @@ class _Trained:
             self.max_staleness_weeks,
             self.settings.min_context_obs,
             note,
+            self.input_covariates,
         )
 
     def _windows(self, asof: pd.DataFrame, cutoff: pd.Timestamp) -> Windows | str:
@@ -138,6 +146,7 @@ class _Trained:
             self.context_weeks,
             self.offsets,
             min_obs=self.settings.min_context_obs,
+            covariates=self.input_covariates,
         )
         if len(w) < self.settings.min_train_samples:
             return f"only {len(w)} training windows before {pd.Timestamp(cutoff).date()}"
@@ -282,8 +291,16 @@ def _make_patchtst(cfg: PatchTSTConfig, length: int, horizons: int) -> Any:
     return PatchTST()
 
 
-def train_net(net: Any, x: FloatArray, y: FloatArray, cfg: NetTraining, seed: int) -> Any:
-    """AdamW on the L1 loss over observed targets (NaN targets are masked)."""
+def train_net(
+    net: Any,
+    x: FloatArray,
+    y: FloatArray,
+    cfg: NetTraining,
+    seed: int,
+    clip_grad: float | None = None,
+) -> Any:
+    """AdamW on the L1 loss over observed targets (NaN targets are masked). `clip_grad`:
+    optional max gradient norm (Step 5)."""
     torch = _torch()
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(seed)
@@ -306,6 +323,8 @@ def train_net(net: Any, x: FloatArray, y: FloatArray, cfg: NetTraining, seed: in
             loss = (torch.abs(pred - yt[idx]) * m).sum() / m.sum().clamp(min=1.0)
             opt.zero_grad()
             loss.backward()
+            if clip_grad is not None:
+                torch.nn.utils.clip_grad_norm_(net.parameters(), clip_grad)
             opt.step()
             step += 1
             if step >= steps:

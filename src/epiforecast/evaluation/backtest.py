@@ -9,6 +9,8 @@ Leakage rules (Step 3, see docs/decisions.md):
   before the origin.
 - models trained on every location (Step 4, ``learned.py``) are trained on the as-of panel of
   the first origin of their block, which is no later than any origin they then forecast.
+- covariates (Step 5) are joined onto the panel rows by (location, week_start) before any
+  slicing, so the same as-of cut removes every covariate week that had not ended.
 """
 
 from __future__ import annotations
@@ -151,11 +153,41 @@ def plan_jobs(
     return jobs
 
 
-def make_global_model(disease: str, model: str, cfg: BacktestConfig) -> GlobalModel:
+def ode_inputs_of(disease: str, cfg: BacktestConfig) -> tuple[str, ...]:
+    """Covariate columns the neural ODE reads for `disease` (see DiseaseBacktest.ode_inputs)."""
+    dc = cfg.diseases[disease]
+    if dc.ode_inputs is not None:
+        return tuple(dc.ode_inputs)
+    covs = load_disease_config(disease).covariates
+    return tuple(c.name for c in covs if c.source != "calendar")
+
+
+def make_global_model(
+    disease: str,
+    model: str,
+    cfg: BacktestConfig,
+    fit_cfg: FittingConfig | None = None,
+) -> GlobalModel:
     dc = cfg.diseases[disease]
     lag, stale = cfg.reporting_lag_weeks, cfg.max_staleness_weeks
     if model in ZERO_SHOT_MODELS:
         return ZeroShot(model, cfg.zero_shot, lag, stale)
+    if model == "neural_ode":
+        from epiforecast.physics_informed.neural_ode import NeuralODEModel
+        from epiforecast.physics_informed.spec import ode_spec
+
+        fc = fit_cfg.diseases.get(disease) if fit_cfg is not None else None
+        spec = ode_spec(load_disease_config(disease), fc.initial_state if fc else None)
+        return NeuralODEModel(
+            dc.context_weeks,
+            cfg.horizons,
+            cfg.trained,
+            lag,
+            stale,
+            spec=spec,
+            inputs=ode_inputs_of(disease, cfg),
+            use_calendar=dc.ode_calendar,
+        )
     kinds = {"lightgbm": LightGBMModel, "lstm": LSTMModel, "patchtst": PatchTSTModel}
     if model not in kinds:
         raise KeyError(f"'{model}' is not a global model")
@@ -193,6 +225,22 @@ def make_forecasters(
                 n_starts=fc.n_starts,
                 start_grid=tuple(fc.start_grid.items()),
                 lag_weeks=cfg.reporting_lag_weeks,
+            )
+        elif m in ("pinn", "pinn_extrap"):
+            from epiforecast.physics_informed.pinn import PINNForecaster
+            from epiforecast.physics_informed.spec import ode_spec
+
+            disease_cfg = load_disease_config(disease)
+            seeds = fit_cfg.diseases[disease].initial_state if disease in fit_cfg.diseases else None
+            out[m] = PINNForecaster(
+                spec=ode_spec(disease_cfg, seeds),
+                settings=cfg.pinn,
+                fit_weeks=dc.fit_weeks,
+                data_start=pd.Timestamp(disease_cfg.data.start),
+                extrapolate=m == "pinn_extrap",
+                lag_weeks=cfg.reporting_lag_weeks,
+                min_ok_weeks=fit_cfg.defaults.min_ok_weeks,
+                min_nonzero_weeks=fit_cfg.defaults.min_nonzero_weeks,
             )
     return out
 
@@ -255,10 +303,11 @@ def run_global_job(
     history: pd.DataFrame,
     cfg: BacktestConfig,
     model: GlobalModel | None = None,
+    fit_cfg: FittingConfig | None = None,
 ) -> pd.DataFrame:
     """`history`: every location of the disease (may contain weeks after the origins; each
     use goes through ``as_of``). `model` overrides the configured one (tests)."""
-    model = model or make_global_model(job.disease, job.model, cfg)
+    model = model or make_global_model(job.disease, job.model, cfg, fit_cfg)
     lag = cfg.reporting_lag_weeks
     train_cutoff = job.origins[0]
     predictor = model.train(as_of(history, train_cutoff, lag), train_cutoff)
@@ -301,7 +350,7 @@ def run_job(
 def _run(args: tuple[Job, pd.DataFrame, BacktestConfig, FittingConfig]) -> pd.DataFrame:
     job, history, cfg, fit_cfg = args
     if isinstance(job, GlobalJob):
-        return run_global_job(job, history, cfg)
+        return run_global_job(job, history, cfg, fit_cfg=fit_cfg)
     return run_job(job, history, cfg, fit_cfg)
 
 
@@ -326,10 +375,14 @@ def run_backtest(
     workers: int = 1,
     progress: Callable[[str], None] | None = None,
     models: Sequence[str] | None = None,
+    covariates: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Point forecasts of every configured model (or only `models`) at every origin, with
-    observed values. `progress`, if given, receives one line per finished job."""
+    observed values. `progress`, if given, receives one line per finished job. `covariates`
+    (``covariates.parquet``) is joined onto the panel for the models that read covariates."""
     jobs = plan_jobs(cfg, diseases, countries, models=models)
+    if covariates is not None:
+        panel = with_covariates(panel, covariates)
     # global jobs first: they are the longest, so the pool stays busy at the end
     jobs.sort(key=lambda j: 0 if isinstance(j, GlobalJob) else 1)
     slices = {
@@ -384,6 +437,21 @@ def run_backtest(
     return fc.sort_values(["disease", "location", "model", "origin", "horizon"]).reset_index(
         drop=True
     )
+
+
+def with_covariates(panel: pd.DataFrame, covariates: pd.DataFrame) -> pd.DataFrame:
+    """The panel with every covariate column joined on (location, week_start); NaN where a
+    week has no covariate row. Row order and panel columns are unchanged."""
+    cov = covariates.astype({"location": str})
+    cols = [c for c in cov.columns if c not in ("location", "week_start")]
+    clash = sorted(set(cols) & set(panel.columns))
+    if clash:
+        raise ValueError(f"covariate columns {clash} clash with panel columns")
+    out = panel.astype({"location": str}).merge(
+        cov, on=["location", "week_start"], how="left", validate="many_to_one"
+    )
+    out.index = panel.index
+    return out.astype({"location": panel["location"].dtype})
 
 
 def print_progress(line: str) -> None:

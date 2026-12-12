@@ -38,7 +38,9 @@ def test_tr3_peak_at_phase() -> None:
 
 
 def test_unknown_kind_and_missing_role() -> None:
-    with pytest.raises(ConfigError, match=r"unknown transmission kind 'neural'.*constant"):
+    with pytest.raises(ConfigError, match=r"unknown transmission kind 'bogus'.*constant"):
+        make_transmission(TransmissionConfig(kind="bogus", params={}))
+    with pytest.raises(ConfigError, match=r"missing \['beta'\]"):
         make_transmission(TransmissionConfig(kind="neural", params={}))
     with pytest.raises(ConfigError, match=r"missing \['amplitude'\]"):
         make_transmission(TransmissionConfig(kind="seasonal", params={"beta0": "b", "phase": "p"}))
@@ -47,3 +49,9 @@ def test_unknown_kind_and_missing_role() -> None:
 def test_register_duplicate_rejected() -> None:
     with pytest.raises(ValueError, match="already registered"):
         register_transmission("constant")(lambda cfg: None)  # type: ignore[arg-type,return-value]
+
+
+def test_neural_kind_calls_the_supplied_function() -> None:
+    f = make_transmission(TransmissionConfig(kind="neural", params={"beta": "b"}))
+    assert f(3.0, {"b": lambda t: 2 * t}, NB) == 6.0
+    assert f(3.0, {"b": 0.4}, NB) == 0.4

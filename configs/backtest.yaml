@@ -33,6 +33,18 @@ trained:
   patchtst: { patch_len: 8, stride: 4, d_model: 64, heads: 4, layers: 2, ff: 128, dropout: 0.1,
               epochs: 40, batch_size: 64, lr: 0.001, weight_decay: 0.0001,
               min_steps: 200, max_steps: 3000 }
+  # Step 5 main model (physics_informed/neural_ode.py): the disease's compartment ODE with
+  # beta(t) = NN(inputs), global per disease and retrained in the same blocks as above, trained
+  # through the solver (torchdiffeq, fixed-step RK4, 1 day) on the same log-change L1 loss.
+  # Inputs: the disease config's covariates (as of the cutoff) plus, if `ode_calendar`, the time
+  # of year. Training settings as the LSTM; settled on the COVID dev period (docs/decisions.md).
+  neural_ode: { hidden: 32, solver: rk4, step_days: 1.0, adjoint: false, clip_grad: 1.0,
+                epochs: 40, batch_size: 64, lr: 0.001, weight_decay: 0.0001,
+                min_steps: 200, max_steps: 3000 }
+# Step 5 reference (physics_informed/pinn.py): a PINN fitted per location and origin on the last
+# `fit_weeks` (as physics); `pinn` runs the ODE on from its end state, `pinn_extrap` evaluates
+# the network past the window. physics_weight chosen on synthetic data, not on the backtest.
+pinn: { hidden: 32, layers: 2, steps: 1000, lr: 0.003, physics_weight: 10.0, seed: 0 }
 # Pretrained foundation models, zero-shot: median forecast from each country's raw as-of counts.
 zero_shot:
   chronos_checkpoint: amazon/chronos-3-small
@@ -45,20 +57,27 @@ diseases:
     # 12-week fit window as in Step 2; origins weekly until reporting thinned out.
     fit_weeks: 12
     origins: { start: 2020-05-25, end: 2023-12-25, step: 1 }
+    dev_end: 2021-07-01      # Step 5 settings were chosen on origins before this date only
     context_weeks: 26
     refit_weeks: 13
-    models: [naive, physics, lightgbm, lstm, patchtst, chronos, timesfm]
+    models: [naive, physics, lightgbm, lstm, patchtst, chronos, timesfm, neural_ode, pinn,
+             pinn_extrap]
+    ode_calendar: false      # COVID waves are not seasonal; beta sees stringency and vaccination
   flu:
     countries: [BRA, COL, PER, IND, MEX, USA, CAN, RUS, CHN]
     fit_weeks: 52
     origins: { start: 2011-01-03, end: 2026-11-02, step: 4 }
+    dev_end: 2015-01-01
     context_weeks: 52
     refit_weeks: 26
-    models: [naive, seasonal_naive, physics, lightgbm, lstm, patchtst, chronos, timesfm]
+    models: [naive, seasonal_naive, physics, lightgbm, lstm, patchtst, chronos, timesfm,
+             neural_ode, pinn, pinn_extrap]
   dengue:
     countries: [BRA, COL, PER]
     fit_weeks: 52
     origins: { start: 2015-01-05, end: 2025-12-01, step: 4 }
+    dev_end: 2017-01-01
     context_weeks: 52
     refit_weeks: 26
-    models: [naive, seasonal_naive, physics, lightgbm, lstm, patchtst, chronos, timesfm]
+    models: [naive, seasonal_naive, physics, lightgbm, lstm, patchtst, chronos, timesfm,
+             neural_ode, pinn, pinn_extrap]

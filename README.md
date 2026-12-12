@@ -13,7 +13,10 @@ This repository currently contains **Step 1 (setup)**: configs, the compartment 
 standard weekly data format, loaders for all three diseases plus covariates, and tests; and
 **Step 2 (physics baselines)**: each disease's model fitted to weekly data with `solve_ivp` +
 `least_squares` through a reporting-rate observation model (results in
-[`reports/fits/README.md`](reports/fits/README.md)).
+[`reports/fits/README.md`](reports/fits/README.md)); **Step 3 (evaluation)**: a leakage-free
+rolling backtest; **Step 4 (baselines)**: LightGBM, LSTM, PatchTST, Chronos-3 and TimesFM 2.5;
+and **Step 5 (physics-informed models)**: a neural ODE with β = NN(inputs) and a PINN reference
+(results for Steps 3 to 5 in [`reports/backtest/README.md`](reports/backtest/README.md)).
 
 ## Install
 
@@ -101,12 +104,24 @@ At each Monday origin every model sees only weeks that ended before it and forec
 ahead. Scores: MAE, MASE, relative MAE vs naive, 50%/95% interval coverage (intervals from past
 errors), by disease, horizon and wave phase. Leakage rules and choices: `docs/decisions.md`.
 
+## Baselines and physics-informed models (Steps 4 and 5)
+
+```bash
+make install-baselines && make baselines   # LightGBM, LSTM, PatchTST, Chronos, TimesFM (~10 min)
+make install-all && make physics-informed  # neural ODE + PINN reference (~1 h, 8 workers)
+```
+
+Both run only their own models and keep every other saved row of
+`reports/backtest/forecasts.csv.gz`. The neural ODE is each disease's own compartment model with
+β(t) = NN(case window, covariates, time of year), trained through torchdiffeq
+(`src/epiforecast/physics_informed/`).
+
 ## Tests
 
 ```bash
 make lint           # ruff + mypy (strict for models and the data schema)
 make test           # offline suite, ~20 s
-uv run pytest -m torch      # Torch parity and gradcheck (needs --extra torch)
+uv run pytest -m torch      # Torch parity, neural ODE and PINN tests (needs --extra torch)
 make test-network   # live smoke tests against every source (opt-in)
 ```
 
@@ -118,7 +133,8 @@ src/epiforecast/config   Pydantic schema + loader (config_hash)
 src/epiforecast/models   backend shim, ParameterSpec, transmission + rate registries, builder
 src/epiforecast/data     raw cache, ISO-week utilities, schema, sources/, panel builder, coverage
 src/epiforecast/fitting  Step 2: observation model, losses, multi-start fitter, runner, report
-src/epiforecast/evaluation  Step 3: as-of backtest, forecasters, intervals, MASE, phases, report
+src/epiforecast/evaluation  Steps 3–4: as-of backtest, forecasters, baselines, intervals, report
+src/epiforecast/physics_informed  Step 5: neural ODE (beta = NN(inputs)), PINN reference
 src/epiforecast/cli.py   epiforecast build-data | coverage | show-model | fit | backtest
 tests/                   unit, integration (ODE dynamics), e2e (fixtures → panel), network
 docs/                    standard format, data sources, decisions, legacy audit, benchmarks

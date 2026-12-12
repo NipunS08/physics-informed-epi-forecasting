@@ -311,3 +311,91 @@ common set. Code in `src/epiforecast/evaluation/` (`windows.py`, `learned.py`, g
 - **Why:** the macOS LightGBM wheel looks for Homebrew's libomp, and there is no Homebrew on this
   Mac; building LightGBM without OpenMP failed because the installed Command Line Tools' SDK is
   newer than their linker. `uv run` and `/bin/sh` scripts drop `DYLD_*` variables.
+
+# Step 5 (physics-informed models) decisions
+
+Scope from the plan's line for weeks 7–9: *PINN (reference), neural ODE with β = NN(inputs) (main
+model), hybrid (optional). COVID first, then flu and dengue via config.* Both models plug into the
+Step 3 backtest, so they are scored on the same origins, horizons, metrics, intervals and common
+set as Steps 3 and 4. Code in `src/epiforecast/physics_informed/` (`spec.py`, `neural_ode.py`,
+`pinn.py`), settings in `configs/backtest.yaml` (`trained.neural_ode`, `pinn`, per-disease
+`ode_inputs`, `ode_calendar`, `dev_end`). The hybrid model is not built (first in the plan's cut
+order).
+
+## 2026-12-12 · β becomes a `neural` transmission kind; nothing disease-specific in the code
+- **Done:** a `neural` transmission kind reads β(t) from a callable supplied at run time. The
+  Step 5 models take a disease config, switch every transmission channel to `neural` (the level
+  parameter `beta` or `beta0` gives its bounds), keep every other rate at its config value, and
+  run the config's own compartment model in torch (`models.builder`, TorchBackend). Flu and dengue
+  need no code, only their configs: dengue's two channels (human←mosquito, mosquito←human) each get
+  a network output.
+- **Why:** the Step 1 builder was designed for this swap (AD-3); one code path for all diseases is
+  what the cross-disease steps need.
+
+## 2026-12-12 · Neural ODE: encoder → state and β(t) → ODE → change in weekly incidence
+- **Done:** for each window a GRU encoder reads the as-of case window (log1p relative to the last
+  value, as the Step 4 models), the disease's covariates and static features (per-capita level,
+  level, time of year). It outputs the compartment fractions at the start of the last visible week
+  (softmax per group around the Step 2 prior state from `fitting.yaml`) and a latent vector h. A
+  second network gives β(t) = NN(h, t, time of year of t) within the config bounds. torchdiffeq
+  integrates the ODE (fixed-step RK4, 1 day) over that week and the 4 forecast weeks, and the
+  forecast is the change of weekly incidence (counter increase) relative to the last visible week,
+  `log(ΔC_k / ΔC_0)`. The model is global per disease, retrained in the Step 4 blocks (13 weeks
+  COVID, 26 flu/dengue) on the same L1 log-change loss with the same training loop.
+- **Why:** predicting the change cancels the reporting rate ρ, which Step 2 found weakly
+  identified, and lets one model serve countries of very different size, as in Step 4. Taking the
+  state from an encoder rather than fitting it per window keeps the model global and cheap. The
+  physics is a hard constraint: every forecast is a solution of the disease's ODE; the network
+  only chooses the state and β(t). Fixed-step RK4 at 1 day agrees with LSODA to 2e-4 in log change
+  (test) and is ~10× cheaper than adaptive dopri5 for training. The adjoint method is a config
+  switch (`adjoint: true`, gradients match plain backprop in a test) but off: for a 5-week solve of
+  a 4–8-state system plain backprop is faster and memory is no issue.
+
+## 2026-12-12 · Neural ODE inputs and leakage
+- **Done:** inputs are the disease config's covariates (COVID `stringency_index`,
+  `people_vaccinated_per_100`; flu `temperature_c`; dengue `temperature_c`, `rainfall_mm`) plus
+  the time of year for flu and dengue (`ode_calendar`; off for COVID). Covariates are joined onto
+  the panel rows before any slicing, so the as-of cut removes them exactly like the target; they are
+  forward-filled along the as-of series and set to 0 before the first report (vaccination before
+  2021), and standardized with the training windows' mean and standard deviation. Covariates enter
+  only through the encoder: β over the forecast weeks depends on h, on time since the origin and on
+  the calendar, which is known in advance. Future covariate values are never used.
+- **Why:** the plan's table of extra inputs. OxCGRT stringency stops at the end of 2022 and OWID
+  vaccination in March 2023, so for 2023 origins they hold their last values. Real-time weather
+  would be available with a few days' lag; with reporting lag 0 the backtest is pseudo-out-of-sample
+  anyway (Step 3). T-EVAL-2 now corrupts covariates as well as targets after the cutoff.
+
+## 2026-12-12 · Flat start
+- **Done:** at initialization the encoder outputs the prior state and β sits at the value that
+  makes weekly incidence neither grow nor fall over 4 weeks from that state (found by bisection
+  with LSODA per disease, `spec.py`), instead of the config's `beta` init.
+- **Why:** the config inits imply growth (COVID R ≈ 1.7), so an untrained or data-starved model
+  would forecast growth everywhere; the flat start makes it start from the naive forecast.
+
+## 2026-12-12 · Settings chosen on a development period only
+- **Done:** design choices were compared on the development period only: COVID origins before
+  2021-07-01 (`dev_end`; flu and dengue have dev periods before 2015 and 2017, not used for any
+  choice). Four COVID variants were run: the first version (dev relative MAE 1.250), plus the flat
+  start (1.263), learning rate 3e-3 (1.325) and 3× more training epochs (1.312). The flat start was
+  kept because it is the a-priori sensible default and the dev difference is within noise; the
+  training settings stay those of the Step 4 LSTM. The report scores dev and test periods
+  separately, and the test period was used for nothing.
+- **Why:** choosing a model on the scores it is judged on leaks test performance into the model
+  (Step 4 avoided tuning altogether). The COVID dev period is data-starved: every trained model,
+  LightGBM included, is worse than naive there, so it is a weak guide, which is why so few choices
+  were made on it.
+
+## 2026-12-12 · PINN reference: fitted per location and origin, two ways to forecast
+- **Done:** at every origin and location a PINN is fitted on the same window as `physics` (last
+  12 weeks COVID, 52 flu/dengue): u(t) = NN(t) (2×32 tanh) gives the compartment fractions and β(t),
+  ρ is a free scalar, and the loss is the squared log1p error of weekly cases (the counter's flow
+  integrated by the trapezoid rule on daily points) plus 10× the mean squared residual of
+  `d log u/dt − f(u, β)/u` at half-day collocation points. Adam, 1,000 steps, lr 3e-3, seed 0.
+  `pinn` forecasts by running the ODE on from the network's end state with β held at its last
+  value; `pinn_extrap` evaluates the network itself past the window. One fit serves both
+  (in-process cache keyed by the window data).
+- **Why:** this is the standard PINN for epidemic inverse problems, kept as the reference the plan
+  asks for; it is local (one fit per series) because the PINN's input is time, not a context. The
+  log-space residual weighs small compartments (E, I ~1e-4) as much as S. The physics weight was
+  set on synthetic SEIR data with β falling mid-window (1, 10, 100 all recover β within 2%; 10
+  keeps the residual small without hurting the data fit), not on the backtest.
