@@ -108,12 +108,12 @@ def test_config_defaults_and_patch_check() -> None:
 
 
 def test_repo_config_has_every_baseline() -> None:
-    from epiforecast.evaluation.config import MODELS, load_backtest_config
+    from epiforecast.evaluation.config import load_backtest_config
 
     cfg = load_backtest_config()
     for d, dc in cfg.diseases.items():
         assert {"lightgbm", "lstm", "patchtst", "chronos", "timesfm"} <= set(dc.models), d
-    assert set(MODELS) >= set(cfg.diseases["flu"].models)
+    assert set(cfg.known_models("flu")) >= set(cfg.diseases["flu"].models)
 
 
 def test_plan_jobs_blocks_and_model_filter() -> None:
