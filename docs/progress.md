@@ -292,3 +292,92 @@ best Step 4 baselines:
 Run cost: neural ODE ~2 min (COVID) and ~10 min (all) on 8 workers; the full Step 5 run with the
 PINN (one fit per location and origin, ~2.5 s for 12 weeks) took 54.5 min (`make
 physics-informed`).
+
+# Step 6 progress (improve the neural ODE)
+
+Scope from the Step 6 brief: better inputs for the weak spots (6a), global vs per-country
+training (6b), ensembles with the foundation models (6c), tuning on the development periods only
+(6d). Choices in `docs/decisions.md` ("Step 6").
+
+- [x] 6a COVID: `variant_novel_share` from CoVariants clade counts, placed 6 weeks after each
+  two-week collection period (upload lag); new source `covariants`
+- [x] 6a flu: `specific_humidity_gkg` from Open-Meteo dew point and surface pressure; new source
+  `weather_humidity` (temperature was already a flu input)
+- [x] Rebuilt data: `panel.parquet` byte-identical, old covariate columns unchanged
+- [x] 6b: per-country training (`per_location`) and a learned per-country vector
+  (`location_embedding`) on the shared model, designed so Step 7 can reuse it
+- [x] 6c: ensembles with Chronos-3 and TimesFM 2.5 (equal weights and rolling inverse-error
+  weights), with FM-only and LightGBM controls; conformal intervals from their own past errors
+- [x] 6d: `--dev-only` runs; seed spread measured; options judged on 3-seed means; final model a
+  3-seed average; test period scored once (`reports/step6_dev/` holds every dev run)
+- [x] Leakage tests for the new inputs (upload-lag placement, no filling in the data layer) and
+  T-EVAL-2 for every new variant; per-country model shown not to read other countries; ensembles'
+  weights shown not to change when later observations change (21 new tests)
+- [x] Full run: 324,836 forecast rows, 96 min on 8 workers. Common set unchanged for COVID (6,250)
+  and dengue (1,612); flu 7,184 (was 7,188: the tuned model's 26-week window has too few
+  observed weeks at one origin, which drops that cell for every model)
+- [x] Figure of learned β(t) before and after (`reports/backtest/figures/beta_before_after.png`)
+
+## What the backtest shows (2026-12-12 snapshot)
+
+Relative MAE vs naive (< 1 beats naive), all horizons. *Test* = origins after the development
+period (COVID from 2021-07, flu from 2015, dengue from 2017), never used for any choice.
+
+| model | COVID | COVID test | flu | flu test | dengue | dengue test |
+|---|---:|---:|---:|---:|---:|---:|
+| lightgbm | 0.92 | 0.88 | 0.78 | 0.78 | 0.82 | 0.78 |
+| chronos | 0.83 | 0.80 | 0.73 | 0.72 | 0.71 | 0.69 |
+| timesfm | 0.77 | 0.75 | 0.80 | 0.80 | 0.80 | 0.79 |
+| neural_ode (Step 5) | 0.89 | 0.83 | 0.84 | 0.81 | 0.77 | 0.73 |
+| + variant share (COVID) | 0.96 | 0.88 | | | | |
+| + humidity (flu) | | | 0.78 | 0.77 | | |
+| + per-country vector | 0.84 | 0.75 | 0.82 | 0.79 | 0.77 | 0.74 |
+| one model per country | 1.35 | 1.00 | 0.88 | 0.81 | 0.87 | 0.77 |
+| **neural_ode_tuned** | 0.84 | 0.76 | 0.79 | 0.78 | 0.75 | 0.72 |
+| ens_fm (Chronos + TimesFM) | 0.78 | 0.77 | 0.73 | 0.73 | 0.74 | 0.72 |
+| ens_lgbm_fm (+ LightGBM) | 0.81 | 0.79 | 0.72 | 0.71 | 0.73 | 0.71 |
+| **ens_node_fm** (+ neural ODE) | 0.77 | 0.74 | 0.72 | 0.71 | 0.72 | 0.70 |
+| ens_node_fm_inv (learned weights) | 0.77 | 0.74 | 0.72 | 0.71 | 0.72 | 0.69 |
+
+Block-bootstrap 95% intervals on the test period (origins resampled in blocks, 500 draws) for the
+ratio of relative MAEs:
+
+| comparison | COVID | flu | dengue |
+|---|---|---|---|
+| tuned / Step 5 neural ODE | 0.92 [0.84, 1.08] | 0.96 [0.90, 1.02] | 0.99 [0.95, 1.02] |
+| ens_node_fm / ens_fm | 0.97 [0.95, 1.00] | 0.97 [0.94, 1.01] | 0.96 [0.94, 1.00] |
+| ens_node_fm / ens_lgbm_fm | 0.94 [0.90, 0.995] | 0.99 [0.97, 1.01] | 0.98 [0.95, 1.03] |
+| ens_node_fm / best single FM | 0.99 [0.95, 1.03] (TimesFM) | 0.99 [0.96, 1.01] (Chronos) | 1.01 [0.95, 1.07] (Chronos) |
+
+1. **Adding the neural ODE to the two foundation models helps, consistently but modestly.** In all
+   three diseases the ensemble with the neural ODE has about 3% less error than the
+   foundation-model pair alone on the test period (COVID 0.744 vs 0.767, flu 0.708 vs 0.729,
+   dengue 0.697 vs 0.724). Each interval just touches 1, so no single disease is conclusive, but
+   the sign is the same in all three. The neural ODE adds more than LightGBM does in each disease
+   (clearly for COVID, marginally for flu and dengue).
+2. **The ensemble does not clearly beat the best single foundation model.** It is level with
+   TimesFM for COVID and Chronos for flu and dengue (ratios 0.99, 0.99, 1.01). The best pairing
+   per disease (neural ODE + TimesFM for COVID 0.733, + Chronos for dengue 0.671) is lower, but
+   picking it uses hindsight, so it is not claimed. Learned (inverse-error) weights match equal
+   weights.
+3. **The improved neural ODE closes part of the gap.** Test error falls from 0.83 to 0.76 for
+   COVID (now level with TimesFM's 0.75), 0.81 to 0.78 for flu, 0.73 to 0.72 for dengue; the
+   intervals include no change, so this is suggestive, not proven. It is now the best model
+   trained here for every disease on the test period (LightGBM 0.88 / 0.78 / 0.78).
+4. **What helped:** humidity for flu (0.81 → 0.77 test, the largest single gain) and the
+   per-country vector for COVID (0.83 → 0.75). **What did not:** the variant input (COVID 0.83 →
+   0.88): with an honest 6-week upload lag it arrives after fast sweeps such as Omicron have
+   peaked. One model per country is much worse everywhere (COVID 1.35): a country alone has too
+   little history, so sharing across countries is what makes the neural ODE work, which is good
+   news for Step 7. The dev-tuned windows did not carry over to test (the embedding alone beat the
+   tuned COVID model on test, humidity alone beat the tuned flu model), as expected when dev
+   differences are within the seed spread.
+5. **The weak spots did not improve.** COVID growth: 1.08 (Step 5) → 1.11 (tuned); flu peaks:
+   1.09 → 1.08. The gains came in declines (COVID 0.78 → 0.63, flu 0.74 → 0.62) and at longer
+   horizons (flu 4 weeks 0.88 → 0.79). In the ensemble the neural ODE does help where it is weak
+   alone: COVID peaks 0.92 (ens_fm) → 0.89.
+6. **Intervals:** ensemble coverage is close to its members' (COVID 50% 0.42, 95% 0.89; flu 0.51 /
+   0.94; dengue 0.49 / 0.94), i.e. still under-covering for COVID like the foundation models.
+
+Run cost: dev tuning runs 12 + 6 + 18 min; full Step 6 run 96 min (the 3-seed tuned models are
+most of it); `--rescore` 50 s.

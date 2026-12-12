@@ -278,7 +278,7 @@ def step6_tables(common: pd.DataFrame, cfg: BacktestConfig, levels: Sequence[flo
             continue
         ds = [d for d in diseases if d in set(sub["disease"])]
         all_ = summarize(sub, ["disease"], levels).assign(period="all")
-        test = summarize(sub[sub["period"] == "test"], ["disease"], levels)
+        test = summarize(sub[sub["period"] == "test"], ["disease"], levels).assign(period="test")
         t = pd.concat([all_, test], ignore_index=True)
         wide = t.pivot_table(index="model", columns=["disease", "period"], values="rel_mae")
         cols = [(d, p) for d in ds for p in ("all", "test") if (d, p) in wide.columns]
@@ -402,6 +402,14 @@ def write_report(
             "",
             step6_tables(common, cfg, levels),
         ]
+        if (out_dir / "figures" / "beta_before_after.png").is_file():
+            lines += [
+                "Learned transmission rate beta(t) of the Step 5 and the tuned neural ODE for "
+                "Brazil, week by week, from models trained at each disease's last training "
+                "origin (`make beta-figure`; seed 0 of the tuned model):",
+                "",
+                "![beta before and after](figures/beta_before_after.png)",
+            ]
     lines += ["", "## By horizon", ""]
     if figures:
         plot_horizon(by_h, out_dir / "figures" / "mase_by_horizon.png")
