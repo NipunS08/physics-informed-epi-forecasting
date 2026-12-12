@@ -29,9 +29,15 @@ MODEL_COLORS = {
     "neural_ode": "#1b1b1b",
     "pinn": "#a0522d",
     "pinn_extrap": "#d2a679",
+    # Step 6: the tuned neural ODE and the headline ensembles
+    "neural_ode_tuned": "#e7298a",
+    "ens_fm": "#7fbf7b",
+    "ens_node_fm": "#1f78b4",
 }
 MODEL_ORDER = list(MODEL_COLORS)
 EXAMPLE_MODELS = ["naive", "physics", "lightgbm", "chronos", "neural_ode"]  # example figure
+# Step 6 summary: cells reported for the weak spots found in Step 5
+WEAK_SPOTS = (("covid", "growth"), ("flu", "peak"))
 
 
 def evaluate(forecasts: pd.DataFrame, panel: pd.DataFrame, cfg: BacktestConfig) -> pd.DataFrame:
@@ -59,8 +65,16 @@ def _md_table(df: pd.DataFrame, cols: Sequence[str], headers: Sequence[str]) -> 
     return "\n".join(lines)
 
 
+def _model_rank(model: str) -> tuple[int, int, str]:
+    """Built-in models in MODEL_ORDER, then Step 6 variants, then ensembles (by name)."""
+    if model in MODEL_ORDER and not model.startswith(("neural_ode_", "ens_")):
+        return (0, MODEL_ORDER.index(model), "")
+    return (2 if model.startswith("ens_") else 1, 0, model)
+
+
 def _sort_models(df: pd.DataFrame) -> pd.DataFrame:
-    order = {m: i for i, m in enumerate(MODEL_ORDER)}
+    ranks = sorted(set(df["model"]), key=_model_rank)
+    order = {m: i for i, m in enumerate(ranks)}
     return (
         df.assign(_o=df["model"].map(order))
         .sort_values([c for c in ["disease", "phase", "horizon"] if c in df.columns] + ["_o"])
@@ -236,6 +250,47 @@ def _period_table(common: pd.DataFrame, cfg: BacktestConfig, levels: Sequence[fl
     )
 
 
+def _with_period(common: pd.DataFrame, cfg: BacktestConfig) -> pd.DataFrame:
+    """`common` with a ``period`` column: dev (origin before dev_end) or test."""
+    ends = {d: pd.Timestamp(dc.dev_end) for d, dc in cfg.diseases.items() if dc.dev_end}
+    c = common.copy()
+    end = c["disease"].map(ends)
+    c["period"] = np.where(end.notna() & (pd.to_datetime(c["origin"]) < end), "dev", "test")
+    return c
+
+
+def step6_tables(common: pd.DataFrame, cfg: BacktestConfig, levels: Sequence[float]) -> str:
+    """Markdown: relative MAE of every model per disease on all origins and on the test
+    period (one row per model), then the same for the Step 5 weak spots (COVID growth, flu
+    peaks)."""
+    c = _with_period(common, cfg)
+    diseases = [d for d in cfg.diseases if d in set(c["disease"])]
+    out = []
+    for title, sub in (
+        ("All phases", c),
+        *(
+            (f"{d} {ph}", c[(c["disease"] == d) & (c["phase"] == ph)])
+            for d, ph in WEAK_SPOTS
+            if d in diseases
+        ),
+    ):
+        if sub.empty:
+            continue
+        ds = [d for d in diseases if d in set(sub["disease"])]
+        all_ = summarize(sub, ["disease"], levels).assign(period="all")
+        test = summarize(sub[sub["period"] == "test"], ["disease"], levels)
+        t = pd.concat([all_, test], ignore_index=True)
+        wide = t.pivot_table(index="model", columns=["disease", "period"], values="rel_mae")
+        cols = [(d, p) for d in ds for p in ("all", "test") if (d, p) in wide.columns]
+        wide = wide.reindex(columns=cols).reset_index()
+        wide.columns = ["model", *[f"{d} {p}" for d, p in cols]]
+        wide = _sort_models(wide)
+        heads = ["model", *[f"{d} {p}" for d, p in cols]]
+        out += [f"**{title}** (relative MAE vs naive; *test* = origins after dev_end)", ""]
+        out += [_md_table(wide, heads, heads), ""]
+    return "\n".join(out)
+
+
 def write_report(
     scored: pd.DataFrame,
     panel: pd.DataFrame,
@@ -258,7 +313,7 @@ def write_report(
 
     cov_cols = [f"cov_{n}" for n in names]
     cov_heads = [f"{n}% cov." for n in names]
-    lines = ["# Rolling-origin backtest (Steps 3 to 5)", ""]
+    lines = ["# Rolling-origin backtest (Steps 3 to 6)", ""]
     if header:
         lines += [header, ""]
     lines += [
@@ -327,13 +382,25 @@ def write_report(
             "",
             "## Development and test periods (all horizons)",
             "",
-            "Step 5 settings were chosen on the development period only (origins before "
+            "Step 5 and Step 6 settings were chosen on the development period only (origins "
+            "before "
             + ", ".join(
                 f"{d} {dc.dev_end}" for d, dc in cfg.diseases.items() if dc.dev_end is not None
             )
             + "); the test period is untouched by those choices. Relative MAE vs naive:",
             "",
             periods,
+        ]
+    if any(m.startswith(("neural_ode_", "ens_")) for m in set(common["model"])):
+        lines += [
+            "",
+            "## Step 6 summary",
+            "",
+            "Every model, including the Step 6 neural ODE variants (`neural_ode_*`) and "
+            "ensembles (`ens_*`), on the same common set. See docs/decisions.md (Step 6) for "
+            "what each variant changes and how the final settings were chosen.",
+            "",
+            step6_tables(common, cfg, levels),
         ]
     lines += ["", "## By horizon", ""]
     if figures:

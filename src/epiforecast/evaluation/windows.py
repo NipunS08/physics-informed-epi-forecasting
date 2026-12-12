@@ -100,6 +100,7 @@ class Windows:
     offsets: tuple[int, ...]  # weeks after end_week of each target column
     z: FloatArray | None = None  # (N, L, C) covariates of every week (Step 5), if asked for
     log_pop: FloatArray | None = None  # (N,) log population of each window's location
+    location: NDArray[np.str_] | None = None  # (N,) location of each window (Step 6)
 
     def __len__(self) -> int:
         return len(self.anchor)
@@ -129,6 +130,7 @@ def _stack(
     zs: list[FloatArray] | None = None,
     pops: list[float] | None = None,
     n_cov: int = 0,
+    locs: list[str] | None = None,
 ) -> Windows:
     h = len(offsets)
     return Windows(
@@ -139,6 +141,7 @@ def _stack(
         offsets=tuple(int(k) for k in offsets),
         z=None if zs is None else np.array(zs, dtype=np.float64).reshape(-1, length, n_cov),
         log_pop=None if pops is None else np.log(np.array(pops, dtype=np.float64)),
+        location=None if locs is None else np.array(locs, dtype=np.str_),
     )
 
 
@@ -169,8 +172,9 @@ def training_windows(
     with_cov = covariates is not None
     zs: list[FloatArray] = []
     pops: list[float] = []
+    locs: list[str] = []
     off = np.asarray(offsets)
-    for _, g in asof.groupby("location", observed=True, sort=True):
+    for loc, g in asof.groupby("location", observed=True, sort=True):
         s = log_series(g, last_week)
         if s.empty:
             continue
@@ -196,12 +200,13 @@ def training_windows(
             anchors.append(a)
             ys.append(y)
             weeks.append(s.index[e])
+            locs.append(str(loc))
             if zmat is not None:
                 zs.append(_cov_window(zmat, e, length))
                 pops.append(pop)
     if covariates is None:
-        return _stack(xs, anchors, ys, weeks, length, offsets)
-    return _stack(xs, anchors, ys, weeks, length, offsets, zs, pops, len(covariates))
+        return _stack(xs, anchors, ys, weeks, length, offsets, locs=locs)
+    return _stack(xs, anchors, ys, weeks, length, offsets, zs, pops, len(covariates), locs)
 
 
 @dataclass(frozen=True)
@@ -215,6 +220,7 @@ class Context:
     note: str = ""
     z: FloatArray | None = None  # (L, C) covariates (Step 5)
     log_pop: float = float("nan")
+    location: str = ""
 
 
 def forecast_context(
@@ -246,11 +252,14 @@ def forecast_context(
         return Context(
             empty, np.nan, last_week, offsets, f"only {obs} observed weeks in the window"
         )
+    loc = str(history["location"].iloc[0]) if "location" in history.columns else ""
     if covariates is None:
-        return Context(w, a, last_week, offsets)
+        return Context(w, a, last_week, offsets, location=loc)
     zmat = covariate_matrix(history, pd.DatetimeIndex(s.index), covariates)
     z = _cov_window(zmat, len(s) - 1, length)
-    return Context(w, a, last_week, offsets, z=z, log_pop=float(np.log(_population(history))))
+    return Context(
+        w, a, last_week, offsets, z=z, log_pop=float(np.log(_population(history))), location=loc
+    )
 
 
 def stack_contexts(contexts: Sequence[Context], length: int) -> Windows:
@@ -267,6 +276,7 @@ def stack_contexts(contexts: Sequence[Context], length: int) -> Windows:
         [c.z for c in contexts if c.z is not None] if with_cov else None,
         [float(np.exp(c.log_pop)) for c in contexts] if with_cov else None,
         contexts[0].z.shape[1] if with_cov and contexts[0].z is not None else 0,
+        [c.location for c in contexts],
     )
 
 
