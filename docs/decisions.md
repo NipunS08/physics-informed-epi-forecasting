@@ -170,7 +170,7 @@ coverage, results by wave phase and by disease, no data leakage*. Code in
   origins are weekly from 2020-05-25 to 2023-12-25 (188 origins, the Step 2 rolling span); flu
   (2011-01 → 2026-11) and dengue (2015-01 → 2025-12) origins are every 4 weeks.
 - **Why:** COVID fits take ~1–3 s, so every week is affordable. Flu and dengue fits use 52-week
-  windows and take 7–30 s each; every 4th week keeps the full run near an hour on 8 workers and
+  windows and take 7–30 s each; every 4th week keeps the full run under two hours on 8 workers and
   still gives 190 / 140 origins per location, enough for stable averages and for the interval
   calibration window. The physics model is refitted at every origin with the unchanged Step 2
   settings (`configs/fitting.yaml`), on the last 12 (COVID) or 52 (flu, dengue) weeks.

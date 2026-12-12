@@ -92,7 +92,7 @@ forecast(problem, result, horizon_weeks=4)
 ## Rolling backtest (Step 3)
 
 ```bash
-make backtest       # every origin in configs/backtest.yaml -> reports/backtest/ (~1 h, 8 workers)
+make backtest       # every origin in configs/backtest.yaml -> reports/backtest/ (~2 h, 8 workers)
 uv run epiforecast backtest --diseases covid --countries BRA --workers 4
 uv run epiforecast backtest --rescore    # re-score saved forecasts without refitting
 ```

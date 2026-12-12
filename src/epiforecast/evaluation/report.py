@@ -35,7 +35,7 @@ def _fmt(v: Any, digits: int = 3) -> str:
     if v is None or (isinstance(v, float) and not math.isfinite(v)):
         return "-"
     if isinstance(v, float):
-        return f"{v:.{digits}g}" if abs(v) < 1e5 else f"{v:,.0f}"
+        return f"{v:.{digits}g}" if abs(v) < 1000 else f"{v:,.0f}"
     return str(v)
 
 
@@ -62,6 +62,16 @@ def _style(ax: Any) -> None:
     ax.tick_params(labelsize=8)
 
 
+def _legend(axes: Any, **kwargs: Any) -> None:
+    """One legend on the first panel with every label used in any panel."""
+    seen: dict[str, Any] = {}
+    for ax in np.ravel(axes):
+        for h, lab in zip(*ax.get_legend_handles_labels(), strict=True):
+            seen.setdefault(lab, h)
+    if seen:
+        np.ravel(axes)[0].legend(list(seen.values()), list(seen), frameon=False, **kwargs)
+
+
 def plot_horizon(summary: pd.DataFrame, out: Path) -> Path:
     """MASE by horizon, one panel per disease, one line per model."""
     import matplotlib
@@ -84,7 +94,7 @@ def plot_horizon(summary: pd.DataFrame, out: Path) -> Path:
         ax.set_ylim(bottom=0)
         _style(ax)
     axes[0, 0].set_ylabel("MASE (lower is better)", fontsize=9)
-    axes[0, 0].legend(fontsize=8, frameon=False)
+    _legend(axes, fontsize=8)
     fig.tight_layout()
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=130)
@@ -116,7 +126,7 @@ def plot_phase(phase_summary: pd.DataFrame, out: Path) -> Path:
         ax.set_title(d, fontsize=10, loc="left")
         _style(ax)
     axes[0, 0].set_ylabel("MAE / naive MAE", fontsize=9)
-    axes[0, 0].legend(fontsize=8, frameon=False)
+    _legend(axes, fontsize=8)
     fig.tight_layout()
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=130)
@@ -182,8 +192,7 @@ def plot_examples(
         ax.set_yscale("log")
         ax.set_ylabel(f"{d}\n{loc}", rotation=0, ha="right", va="center", fontsize=9)
         _style(ax)
-    if axes[0, 0].get_legend_handles_labels()[0]:
-        axes[0, 0].legend(loc="upper left", fontsize=7, frameon=False, ncol=3)
+    _legend(axes, loc="upper left", fontsize=7, ncol=4)
     fig.tight_layout()
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=130)
