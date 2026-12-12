@@ -175,3 +175,55 @@ Relative MAE = geometric mean over locations of MAE / naive MAE (< 1 beats naive
 
 Full run: ~1 h 55 min on 8 workers (`make backtest`); re-scoring saved forecasts takes ~20 s
 (`epiforecast backtest --rescore`).
+
+# Step 4 progress (baselines, plan week 6)
+
+Scope from the plan: *naive, physics only, LightGBM, LSTM, PatchTST, Chronos / TimesFM
+(zero-shot)*. Choices in `docs/decisions.md` ("Step 4").
+
+- [x] Naive and physics only: from Step 3, rows reused unchanged
+- [x] LightGBM, LSTM, PatchTST: global per disease, retrained every 13 (COVID) or 26 (flu,
+  dengue) weeks on the as-of panel, log-change targets, L1 loss, direct 1–4-week heads
+  (`evaluation/windows.py`, `evaluation/learned.py`)
+- [x] Chronos-3 small and TimesFM 2.5 200M, zero-shot median forecasts on CPU
+- [x] All plugged into the Step 3 backtest (`GlobalJob` in `evaluation/backtest.py`): same
+  origins, horizons, MASE / relative MAE, conformal intervals, wave phases and common set
+- [x] Leakage tests for global jobs (T-EVAL-1 spy, T-EVAL-2 future corruption for every new model,
+  zero-shot step alignment); 14 tests in `tests/unit/test_baselines.py` (marker `baselines`,
+  new CI job)
+- [x] `epiforecast backtest --models ...` keeps saved rows of other models; `make baselines`
+- [x] Full run: 120,720 forecast rows; common set unchanged from Step 3 (COVID 6,250, flu 7,188,
+  dengue 1,612 cells per model); the new models miss only where naive misses (stale data)
+- [x] Lint clean; 235 tests pass offline with the baselines extra (~60 s)
+
+## What the backtest shows (2026-12-12 snapshot)
+
+Relative MAE vs naive (geometric mean over locations, < 1 beats naive), all horizons:
+
+| model | COVID | flu | dengue | COVID h=1 / h=4 | flu h=1 / h=4 | dengue h=1 / h=4 |
+|---|---:|---:|---:|---:|---:|---:|
+| physics | 1.77 | 1.62 | 1.23 | 1.28 / 2.07 | 1.36 / 1.86 | 1.47 / 1.23 |
+| lightgbm | 0.92 | 0.78 | 0.82 | 0.83 / 0.99 | 0.80 / 0.76 | 0.94 / 0.81 |
+| lstm | 1.06 | 0.90 | 0.81 | 0.94 / 1.10 | 0.88 / 0.92 | 0.94 / 0.78 |
+| patchtst | 1.43 | 0.91 | 0.90 | 1.02 / 1.80 | 0.90 / 0.91 | 1.04 / 0.89 |
+| chronos | 0.83 | **0.73** | **0.71** | 0.77 / 0.85 | 0.78 / 0.71 | 0.75 / 0.71 |
+| timesfm | **0.77** | 0.80 | 0.80 | 0.70 / 0.78 | 0.85 / 0.77 | 0.83 / 0.81 |
+
+1. **The zero-shot foundation models are the strongest baselines**: TimesFM for COVID (23% below
+   naive's MAE), Chronos for flu and dengue (27–29% below). They beat naive at every horizon for
+   every disease, without seeing any of our data in training.
+2. **LightGBM is the best model trained here** (8–22% below naive) and close to the foundation
+   models for flu. The LSTM beats naive for flu and dengue but not COVID; PatchTST is the weakest
+   learner, worst on COVID at 4 weeks (1.80), where 13-week refits leave it little data early on.
+3. **Physics only is now the weakest model** apart from seasonal naive, for every disease.
+4. **Peaks stay hard for everyone**: at peaks the best models are only 7–13% better than naive and
+   several are worse; the foundation models gain most in declines (COVID TimesFM 0.60, flu Chronos
+   0.58) and low stretches, exactly where constant-β physics failed.
+5. **Intervals stay calibrated** (50%: 0.41–0.52, 95%: 0.86–0.95); the foundation models are a bit
+   under-covered for COVID (95%: 0.86–0.88).
+6. **The bar for Step 5**: a physics-informed model has to reach about 0.75 (COVID) and 0.7 (flu,
+   dengue) relative MAE to beat the best baseline. Caveat: the foundation models may have seen
+   these public series in pretraining (decisions.md).
+
+Full baseline run: ~9.5 min on 8 workers (`make baselines`, 56 CPU-minutes; Chronos on flu is the
+longest single job, ~9 min). The full `make backtest` (all models) is about 2 h because of physics.

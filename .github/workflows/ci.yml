@@ -31,3 +31,14 @@ jobs:
           python-version: "3.12"
       - run: uv sync --extra dev --extra torch
       - run: uv run pytest -m torch
+
+  baselines:
+    name: Step 4 baselines (ubuntu / py3.12, CPU)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --extra dev --extra baselines
+      - run: uv run pytest -m baselines
