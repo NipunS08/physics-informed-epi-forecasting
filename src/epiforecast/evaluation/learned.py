@@ -453,7 +453,7 @@ class ZeroShot:
             steps = ((targets - last_obs) / _WEEK).astype(int).to_numpy()
             jobs.append((i, ctx, steps))
         if jobs:
-            n_steps = int(max(int(s.max()) for _, _, s in jobs))
+            n_steps = int(max(int(np.max(s)) for _, _, s in jobs))
             pred = self._backend()([c for _, c, _ in jobs], n_steps)
             for row, (i, _, steps) in enumerate(jobs):
                 out[i] = Forecast(np.clip(pred[row, steps - 1], 0.0, None).astype(np.float64))
