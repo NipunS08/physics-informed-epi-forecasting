@@ -57,6 +57,12 @@ def _parser() -> argparse.ArgumentParser:
         "--rescore", action="store_true", help="re-score <out>/forecasts.csv.gz without refitting"
     )
     bt.add_argument("--no-figures", action="store_true")
+    bt.add_argument(
+        "--models",
+        nargs="+",
+        default=None,
+        help="run only these models and keep every other row of <out>/forecasts.csv.gz",
+    )
     return p
 
 
@@ -202,7 +208,7 @@ def _backtest(args: argparse.Namespace) -> int:
 
     from epiforecast.data.panel import read_observations
     from epiforecast.evaluation.backtest import FORECAST_COLUMNS, print_progress, run_backtest
-    from epiforecast.evaluation.config import load_backtest_config
+    from epiforecast.evaluation.config import MODELS, load_backtest_config
     from epiforecast.evaluation.report import evaluate, write_report
     from epiforecast.fitting.config import load_fitting_config
 
@@ -216,11 +222,20 @@ def _backtest(args: argparse.Namespace) -> int:
     out: Path = args.out
     out.mkdir(parents=True, exist_ok=True)
     raw_path = out / "forecasts.csv.gz"
-    if args.rescore:
+
+    def _saved() -> pd.DataFrame:
         fc = pd.read_csv(raw_path, parse_dates=["origin", "target_week"])
         fc = fc[[*FORECAST_COLUMNS, "observed"]]
         fc["note"] = fc["note"].astype(object).where(fc["note"].notna(), "")
+        return fc
+
+    if args.rescore:
+        fc = _saved()
     else:
+        unknown = sorted(set(args.models or []) - set(MODELS))
+        if unknown:
+            print(f"error: unknown models {unknown}; choose from {list(MODELS)}", file=sys.stderr)
+            return EXIT_CONFIG
         fc = run_backtest(
             panel,
             cfg,
@@ -229,7 +244,20 @@ def _backtest(args: argparse.Namespace) -> int:
             countries=args.countries,
             workers=args.workers,
             progress=print_progress,
+            models=args.models,
         )
+        if args.models and raw_path.is_file():
+            old = _saved()
+            rerun = old["model"].isin(args.models)
+            if args.diseases:
+                rerun &= old["disease"].isin(args.diseases)
+            if args.countries:
+                rerun &= old["location"].isin(args.countries)
+            kept = old[~rerun]
+            print(f"kept {len(kept)} saved forecast rows of models not re-run")
+            fc = pd.concat([kept, fc], ignore_index=True).sort_values(
+                ["disease", "location", "model", "origin", "horizon"], ignore_index=True
+            )
     scored = evaluate(fc, panel, cfg)
     scored.to_csv(raw_path, index=False, float_format="%.6g")
     print(f"wrote {raw_path} ({len(scored)} forecast rows)")

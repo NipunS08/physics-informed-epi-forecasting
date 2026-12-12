@@ -13,8 +13,13 @@ from epiforecast import paths
 from epiforecast.config.loader import ConfigError, _format_validation_error, _read_yaml
 from epiforecast.config.schema import _Strict
 
-ModelName = Literal["naive", "seasonal_naive", "physics"]
-MODELS: tuple[str, ...] = ("naive", "seasonal_naive", "physics")
+ModelName = Literal[
+    "naive", "seasonal_naive", "physics", "lightgbm", "lstm", "patchtst", "chronos", "timesfm"
+]
+LOCAL_MODELS: tuple[str, ...] = ("naive", "seasonal_naive", "physics")  # one location at a time
+TRAINED_MODELS: tuple[str, ...] = ("lightgbm", "lstm", "patchtst")  # trained on all locations
+ZERO_SHOT_MODELS: tuple[str, ...] = ("chronos", "timesfm")  # pretrained, never trained here
+MODELS: tuple[str, ...] = LOCAL_MODELS + TRAINED_MODELS + ZERO_SHOT_MODELS
 
 
 class OriginGrid(_Strict):
@@ -58,9 +63,73 @@ class PhaseConfig(_Strict):
     peak_halfwidth: int = Field(default=1, ge=0)
 
 
+class LightGBMConfig(_Strict):
+    """One direct LightGBM model per horizon (Step 4)."""
+
+    n_estimators: int = Field(default=300, ge=1)
+    learning_rate: float = Field(default=0.05, gt=0)
+    num_leaves: int = Field(default=15, ge=2)
+    min_child_samples: int = Field(default=20, ge=1)
+    subsample: float = Field(default=0.8, gt=0, le=1)
+    colsample_bytree: float = Field(default=0.8, gt=0, le=1)
+
+
+class NetTraining(_Strict):
+    """Training loop shared by the LSTM and PatchTST baselines: AdamW on the L1 loss, a fixed
+    number of epochs bounded by `min_steps` and `max_steps` gradient steps (no early stopping,
+    so no validation split is carved out of the as-of data)."""
+
+    epochs: int = Field(default=40, ge=1)
+    batch_size: int = Field(default=64, ge=1)
+    lr: float = Field(default=1e-3, gt=0)
+    weight_decay: float = Field(default=1e-4, ge=0)
+    min_steps: int = Field(default=200, ge=1)
+    max_steps: int = Field(default=3000, ge=1)
+
+
+class LSTMConfig(NetTraining):
+    hidden: int = Field(default=64, ge=1)
+    layers: int = Field(default=1, ge=1)
+    dropout: float = Field(default=0.0, ge=0, lt=1)
+
+
+class PatchTSTConfig(NetTraining):
+    patch_len: int = Field(default=8, ge=1)
+    stride: int = Field(default=4, ge=1)
+    d_model: int = Field(default=64, ge=4)
+    heads: int = Field(default=4, ge=1)
+    layers: int = Field(default=2, ge=1)
+    ff: int = Field(default=128, ge=4)
+    dropout: float = Field(default=0.1, ge=0, lt=1)
+
+
+class TrainedConfig(_Strict):
+    """Settings of the models trained here (LightGBM, LSTM, PatchTST). Each is a global model
+    per disease: trained on every location's as-of history at the first origin of a block of
+    `refit_weeks` (per disease), then used for every origin of that block."""
+
+    seed: int = 0
+    min_train_samples: int = Field(default=20, ge=1)
+    min_context_obs: int = Field(default=4, ge=1)
+    lightgbm: LightGBMConfig = Field(default_factory=LightGBMConfig)
+    lstm: LSTMConfig = Field(default_factory=LSTMConfig)
+    patchtst: PatchTSTConfig = Field(default_factory=PatchTSTConfig)
+
+
+class ZeroShotConfig(_Strict):
+    """Pretrained foundation models used zero-shot (no training or fine-tuning here)."""
+
+    chronos_checkpoint: str = "amazon/chronos-3-small"
+    timesfm_checkpoint: str = "google/timesfm-2.5-200m-pytorch"
+    context_weeks: int = Field(default=512, ge=8)
+    batch_size: int = Field(default=64, ge=1)
+
+
 class DiseaseBacktest(_Strict):
     countries: list[str] = Field(min_length=1)
     fit_weeks: int = Field(ge=4)
+    context_weeks: int = Field(default=52, ge=4)  # input window of the trained models
+    refit_weeks: int = Field(default=26, ge=1)  # trained models are retrained this often
     origins: OriginGrid
     models: list[ModelName] = Field(min_length=1)
 
@@ -80,7 +149,19 @@ class BacktestConfig(_Strict):
     max_staleness_weeks: int = Field(default=4, ge=1)
     intervals: IntervalConfig = Field(default_factory=IntervalConfig)
     phases: PhaseConfig = Field(default_factory=PhaseConfig)
+    trained: TrainedConfig = Field(default_factory=TrainedConfig)
+    zero_shot: ZeroShotConfig = Field(default_factory=ZeroShotConfig)
     diseases: dict[str, DiseaseBacktest] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _check_patches(self) -> BacktestConfig:
+        p = self.trained.patchtst
+        for name, dc in self.diseases.items():
+            if "patchtst" in dc.models and dc.context_weeks < p.patch_len:
+                raise ValueError(
+                    f"{name}: context_weeks {dc.context_weeks} < patchtst.patch_len {p.patch_len}"
+                )
+        return self
 
 
 def parse_backtest_config(data: Any, *, origin: str | Path = "<string>") -> BacktestConfig:

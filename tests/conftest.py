@@ -1,4 +1,5 @@
-"""Shared fixtures. Network tests are opt-in (-m network); torch tests skip without torch."""
+"""Shared fixtures. Network tests are opt-in (-m network); torch and baselines tests skip
+when their extras are missing."""
 
 from __future__ import annotations
 
@@ -16,13 +17,27 @@ FIXTURES = Path(__file__).parent / "fixtures"
 HAS_TORCH = importlib.util.find_spec("torch") is not None
 
 
+def _lightgbm_loads() -> bool:
+    try:
+        import lightgbm  # noqa: F401
+    except (ImportError, OSError):  # OSError: macOS wheel without libomp
+        return False
+    return True
+
+
+HAS_BASELINES = HAS_TORCH and _lightgbm_loads()
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    if HAS_TORCH:
-        return
-    skip = pytest.mark.skip(reason="torch not installed (uv sync --extra torch)")
+    skip_torch = pytest.mark.skip(reason="torch not installed (uv sync --extra torch)")
+    skip_base = pytest.mark.skip(
+        reason="baselines extra not installed or lightgbm cannot load (make install-baselines)"
+    )
     for item in items:
-        if "torch" in item.keywords:
-            item.add_marker(skip)
+        if "torch" in item.keywords and not HAS_TORCH:
+            item.add_marker(skip_torch)
+        if "baselines" in item.keywords and not HAS_BASELINES:
+            item.add_marker(skip_base)
 
 
 @pytest.fixture

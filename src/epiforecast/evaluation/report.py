@@ -17,8 +17,18 @@ from epiforecast.evaluation.metrics import common_set, location_mae, score, summ
 from epiforecast.evaluation.phases import PHASES, label_panel
 
 OBSERVED = "#6b6b6b"
-MODEL_COLORS = {"naive": "#9a9a9a", "seasonal_naive": "#2a9d8f", "physics": "#f47230"}
-MODEL_ORDER = ["naive", "seasonal_naive", "physics"]
+MODEL_COLORS = {
+    "naive": "#9a9a9a",
+    "seasonal_naive": "#2a9d8f",
+    "physics": "#f47230",
+    "lightgbm": "#3a6ea5",
+    "lstm": "#8e5ea2",
+    "patchtst": "#c44e52",
+    "chronos": "#55a868",
+    "timesfm": "#d4a017",
+}
+MODEL_ORDER = list(MODEL_COLORS)
+EXAMPLE_MODELS = ["naive", "physics", "lightgbm", "chronos"]  # lines in the example figure
 
 
 def evaluate(forecasts: pd.DataFrame, panel: pd.DataFrame, cfg: BacktestConfig) -> pd.DataFrame:
@@ -111,7 +121,7 @@ def plot_phase(phase_summary: pd.DataFrame, out: Path) -> Path:
 
     s = phase_summary[phase_summary["model"] != "naive"]
     diseases = list(dict.fromkeys(phase_summary["disease"]))
-    fig, axes = plt.subplots(1, len(diseases), figsize=(3.6 * len(diseases), 3.0), squeeze=False)
+    fig, axes = plt.subplots(1, len(diseases), figsize=(4.6 * len(diseases), 3.2), squeeze=False)
     for ax, d in zip(axes[0], diseases, strict=True):
         sd = s[s["disease"] == d]
         models = [m for m in MODEL_ORDER if m in set(sd["model"])]
@@ -177,7 +187,7 @@ def plot_examples(
                 lw=0,
                 label="physics 95% interval",
             )
-        for m in MODEL_ORDER:
+        for m in EXAMPLE_MODELS:
             sm = s[s["model"] == m].sort_values("target_week")
             if sm.empty:
                 continue
@@ -222,7 +232,7 @@ def write_report(
 
     cov_cols = [f"cov_{n}" for n in names]
     cov_heads = [f"{n}% cov." for n in names]
-    lines = ["# Step 3: rolling-origin backtest", ""]
+    lines = ["# Rolling-origin backtest (Steps 3 and 4)", ""]
     if header:
         lines += [header, ""]
     lines += [
@@ -234,6 +244,16 @@ def write_report(
         "- Models: `naive` (last observed value), `seasonal_naive` (same week last year; flu "
         "and dengue), `physics` (the Step 2 model refitted at every origin on the last "
         "12 (COVID) or 52 (flu, dengue) weeks, then run forward).",
+        "- Step 4 baselines, global per disease (one model for all its countries): `lightgbm`, "
+        "`lstm` and `patchtst` are trained from scratch on log1p counts relative to the last "
+        "observed value, on every country's as-of history at the first origin of each block of "
+        f"{', '.join(f'{d} {dc.refit_weeks}' for d, dc in cfg.diseases.items())} weeks, with "
+        "input windows of "
+        f"{', '.join(f'{d} {dc.context_weeks}' for d, dc in cfg.diseases.items())} weeks; "
+        f"`chronos` ({cfg.zero_shot.chronos_checkpoint}) and `timesfm` "
+        f"({cfg.zero_shot.timesfm_checkpoint}) are pretrained foundation models used zero-shot "
+        "(median forecast from up to "
+        f"{cfg.zero_shot.context_weeks} weeks of raw as-of counts). No model uses covariates.",
         "- MASE: absolute error / in-sample MAE of the one-week naive forecast, using the "
         "location's history before the origin. Relative MAE: geometric mean over locations of "
         "MAE / naive MAE (< 1 beats naive). Beats naive: share of forecasts with a smaller "
@@ -306,25 +326,25 @@ def write_report(
         )
     )
 
-    # physics availability
-    phys = scored[scored["model"] == "physics"]
-    if len(phys):
-        lines += ["", "## Physics forecasts that could not be made", ""]
-        per_origin = phys.drop_duplicates(["disease", "location", "origin"])
-        failed = per_origin[per_origin["point"].isna()]
-        lines.append(
-            f"{len(failed)} of {len(per_origin)} physics origins have no forecast "
-            "(window with too few usable or non-zero weeks, mostly after reporting stopped):"
-        )
-        lines.append("")
-        reason = (
-            failed["note"]
-            .str.replace(r"^\w+ [\w-]*: ", "", regex=True)
-            .str.replace(r"\d+ (usable )?weeks", "few weeks", regex=True)
-        )
-        counts = failed.assign(reason=reason).groupby(["disease", "reason"]).size()
-        for row in counts.reset_index(name="n").itertuples(index=False):
-            lines.append(f"- {row.disease}: {row.n} x {row.reason}")
+    lines += ["", "## Forecasts that could not be made", ""]
+    per_origin = scored.drop_duplicates(["disease", "location", "model", "origin"])
+    failed = per_origin[per_origin["point"].isna()]
+    lines.append(
+        f"{len(failed)} of {len(per_origin)} (model, location, origin) forecasts are missing. "
+        "Every model is scored only where all models of the disease have a forecast "
+        "(common set), so a missing forecast removes that cell for all of them."
+    )
+    lines.append("")
+    reason = (
+        failed["note"]
+        .astype(str)
+        .str.replace(r"^\w+ [\w-]*: ", "", regex=True)
+        .str.replace(r"\d+ (usable |training )?(weeks|windows)(?! before)", "few \\2", regex=True)
+        .str.replace(r"\d{4}-\d{2}-\d{2}", "<date>", regex=True)
+    )
+    counts = failed.assign(reason=reason).groupby(["disease", "model", "reason"]).size()
+    for row in counts.reset_index(name="n").itertuples(index=False):
+        lines.append(f"- {row.disease} {row.model}: {row.n} x {row.reason}")
 
     lines += ["", "## MAE in counts by location (horizons 1 and 4)", ""]
     lm = location_mae(common)
@@ -344,6 +364,8 @@ def write_report(
         lines += [
             "",
             "## Example: Brazil, 4 weeks ahead",
+            "",
+            f"Lines: {', '.join(m for m in EXAMPLE_MODELS)} (all models are in the tables).",
             "",
             "![Brazil 4-week-ahead forecasts](figures/examples_bra.png)",
         ]

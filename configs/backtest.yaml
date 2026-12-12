@@ -17,20 +17,48 @@ phases:
   low_level: 0.1             # below 10% of the local maximum = low
   peak_level: 0.3            # local maxima above 30% of the local maximum are peaks
   peak_halfwidth: 1          # weeks either side of a peak labelled peak
+# Step 4 baselines. Trained models (lightgbm, lstm, patchtst) are global per disease: trained
+# from scratch on every country's as-of history at the first origin of each block of
+# `refit_weeks` (per disease below), on log1p counts relative to the last observed value, with
+# an L1 loss and direct 1..4-week heads. Inputs: the last `context_weeks` of the target (plus
+# time of year for lightgbm and lstm). No other covariates. One seed.
+trained:
+  seed: 0
+  min_train_samples: 20      # fewer training windows at an origin -> no forecast
+  min_context_obs: 4         # observed weeks a window needs
+  lightgbm: { n_estimators: 300, learning_rate: 0.05, num_leaves: 15, min_child_samples: 20,
+              subsample: 0.8, colsample_bytree: 0.8 }
+  lstm: { hidden: 64, layers: 1, epochs: 40, batch_size: 64, lr: 0.001, weight_decay: 0.0001,
+          min_steps: 200, max_steps: 3000 }
+  patchtst: { patch_len: 8, stride: 4, d_model: 64, heads: 4, layers: 2, ff: 128, dropout: 0.1,
+              epochs: 40, batch_size: 64, lr: 0.001, weight_decay: 0.0001,
+              min_steps: 200, max_steps: 3000 }
+# Pretrained foundation models, zero-shot: median forecast from each country's raw as-of counts.
+zero_shot:
+  chronos_checkpoint: amazon/chronos-3-small
+  timesfm_checkpoint: google/timesfm-2.5-200m-pytorch
+  context_weeks: 512
+  batch_size: 64
 diseases:
   covid:
     countries: [BRA, COL, PER, IND, MEX, USA, CAN, RUS, CHN]
     # 12-week fit window as in Step 2; origins weekly until reporting thinned out.
     fit_weeks: 12
     origins: { start: 2020-05-25, end: 2023-12-25, step: 1 }
-    models: [naive, physics]
+    context_weeks: 26
+    refit_weeks: 13
+    models: [naive, physics, lightgbm, lstm, patchtst, chronos, timesfm]
   flu:
     countries: [BRA, COL, PER, IND, MEX, USA, CAN, RUS, CHN]
     fit_weeks: 52
     origins: { start: 2011-01-03, end: 2026-11-02, step: 4 }
-    models: [naive, seasonal_naive, physics]
+    context_weeks: 52
+    refit_weeks: 26
+    models: [naive, seasonal_naive, physics, lightgbm, lstm, patchtst, chronos, timesfm]
   dengue:
     countries: [BRA, COL, PER]
     fit_weeks: 52
     origins: { start: 2015-01-05, end: 2025-12-01, step: 4 }
-    models: [naive, seasonal_naive, physics]
+    context_weeks: 52
+    refit_weeks: 26
+    models: [naive, seasonal_naive, physics, lightgbm, lstm, patchtst, chronos, timesfm]

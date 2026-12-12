@@ -235,3 +235,79 @@ coverage, results by wave phase and by disease, no data leakage*. Code in
   of the local 53-week maximum; low = below 10% of it; otherwise the sign of the 2-week slope).
 - **Why:** turning points are where Step 2 saw the physics model fail. The labels use centred
   windows, i.e. future data, which is fine because they only slice scores and are never inputs.
+
+# Step 4 (baselines) decisions
+
+Scope from the plan's line for week 6: *naive, physics only, LightGBM, LSTM, PatchTST, Chronos /
+TimesFM (zero-shot)*. Naive and physics already existed (Step 3); the five new models plug into
+the same backtest, so every model is scored on the same origins, horizons, metrics, intervals and
+common set. Code in `src/epiforecast/evaluation/` (`windows.py`, `learned.py`, global jobs in
+`backtest.py`), settings in `configs/backtest.yaml` (`trained`, `zero_shot`, per-disease
+`context_weeks` and `refit_weeks`).
+
+## 2026-12-12 · Trained models are global per disease and retrained in blocks
+- **Done:** LightGBM, LSTM and PatchTST are each one model per disease, trained on every country
+  of that disease at once. A model is trained from scratch on the as-of panel of the first origin
+  of a block (13 weeks for COVID, 26 weeks for flu and dengue) and then forecasts every origin of
+  the block, each from that origin's own as-of window.
+- **Why:** one country alone has too little history (about 150 weeks of COVID), and global
+  models are the usual way to run these baselines. The training cutoff is never later than any
+  origin it forecasts, so the block only makes the weights a little stale; retraining at every
+  origin would cost 4 to 13 times as much. T-EVAL-1/2 cover the global jobs: corrupting every week
+  after the training cutoff leaves the first origin's forecasts bit-identical.
+
+## 2026-12-12 · Target scale, loss and heads
+- **Done:** inputs and targets are log1p counts minus the window's last observed value (the
+  anchor); the models predict the change from the anchor at weeks 1–4 directly (one LightGBM per
+  horizon, a 4-output head for the networks) with an L1 loss, and the forecast is
+  `expm1(anchor + prediction)`. Gaps inside a window are forward-filled; short windows are padded
+  on the left with their first value.
+- **Why:** counts differ by four orders of magnitude between countries, so a shared model needs a
+  scale-free target. L1 matches the MAE we report and gives a median forecast. Direct heads avoid
+  feeding errors back in.
+
+## 2026-12-12 · Inputs: the target only (plus time of year)
+- **Done:** LightGBM sees the last `context_weeks` (COVID 26, flu and dengue 52) relative values,
+  the anchor level and the time of year of the target week; the LSTM sees the window with the time
+  of year of each week; PatchTST sees the window only (channel-independent, as in the paper). No
+  weather, stringency or vaccination covariates.
+- **Why:** these baselines measure how far pattern learning gets without epidemiology or
+  covariates. Covariates come with the main model in Step 5 and get their own ablation in Step 12.
+
+## 2026-12-12 · No tuning, fixed training length, one seed
+- **Done:** small standard sizes (LightGBM 300 trees, 15 leaves; LSTM 64 units; PatchTST 2 layers,
+  d_model 64, patches of 8 weeks with stride 4), AdamW for 40 epochs bounded to 200–3000 steps, no
+  early stopping, seed 0.
+- **Why:** choosing hyperparameters on backtest scores would leak test performance into the
+  model, and no clean validation period exists for COVID. Seeds are a Step 12 ablation.
+
+## 2026-12-12 · Zero-shot models: Chronos-3 small and TimesFM 2.5
+- **Done:** `amazon/chronos-3-small` (156M, released 2026-12-06, the maintainers' pick for CPUs)
+  and `google/timesfm-2.5-200m-pytorch` (200M), median forecast from up to 512 weeks of raw as-of
+  counts up to the last observed week, CPU. Chronos runs with `cross_learning=False`.
+- **Why:** these are the current Chronos and the latest TimesFM with Apache-2.0 weights (the
+  TimesFM 3.0 weights are licensed for non-commercial use only; the checkpoint is a config value if
+  we want it later). With cross-learning on, Chronos shares information across a batch, and a batch
+  mixes origins, so a forecast could read a later origin's data.
+- **Caveat:** both models were pretrained after our test period on large public corpora, which may
+  include OWID COVID or FluNet series. Memorisation cannot be ruled out, so their scores are if
+  anything optimistic.
+
+## 2026-12-12 · Same staleness rule and intervals for every model
+- **Done:** every new model gives no forecast when the last observation is more than 4 weeks old
+  (as naive), and gets the same split-conformal intervals from its own past errors; the foundation
+  models' native quantiles are not used.
+- **Why:** the comparison stays on identical cells and identical interval methods.
+
+## 2026-12-12 · Saved Step 3 forecasts are reused
+- **Done:** `epiforecast backtest --models ...` runs only the listed models and keeps every other
+  row of `reports/backtest/forecasts.csv.gz`; `make baselines` runs the five new models this way.
+- **Why:** naive, seasonal naive and physics are deterministic, and the physics refit takes about
+  2 hours. `make backtest` still reruns everything.
+
+## 2026-12-12 · LightGBM on macOS without Homebrew
+- **Done:** `make baselines` sets `DYLD_FALLBACK_LIBRARY_PATH` to torch's `lib/` folder, whose
+  `libomp.dylib` the LightGBM wheel can load, and calls the venv's python directly.
+- **Why:** the macOS LightGBM wheel looks for Homebrew's libomp, and there is no Homebrew on this
+  Mac; building LightGBM without OpenMP failed because the installed Command Line Tools' SDK is
+  newer than their linker. `uv run` and `/bin/sh` scripts drop `DYLD_*` variables.
