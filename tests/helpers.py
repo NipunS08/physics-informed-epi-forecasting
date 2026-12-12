@@ -82,6 +82,36 @@ def weather_json(lat: float, lon: float, start: str, end: str, *, offset: float 
     return json.dumps(payload).encode()
 
 
+def humidity_json(lat: float, lon: float, start: str, end: str, *, offset: float = 0.0) -> bytes:
+    """Open-Meteo-shaped daily dew point and surface pressure (Step 6 humidity source)."""
+    days = pd.date_range(start, end, freq="D")
+    doy = days.day_of_year.to_numpy()
+    dew = 12.0 + offset + 4.0 * np.sin(2 * np.pi * doy / 365.25)
+    payload = {
+        "latitude": lat,
+        "longitude": lon,
+        "daily": {
+            "time": [d.strftime("%Y-%m-%d") for d in days],
+            "dew_point_2m_mean": [round(float(v), 2) for v in dew],
+            "surface_pressure_mean": [1000.0 - offset] * len(days),
+        },
+    }
+    return json.dumps(payload).encode()
+
+
+def covariants_json() -> bytes:
+    """CoVariants-shaped clade counts for BRA and MEX (Step 6 variant source)."""
+    weeks = pd.date_range("2021-11-01", periods=12, freq="14D")
+    counts = {
+        "week": [w.strftime("%Y-%m-%d") for w in weeks],
+        "total_sequences": [100] * 12,
+        "21J (Delta)": [100.0] * 4 + [40.0] + [0.0] * 7,
+        "21K (Omicron)": [0.0] * 4 + [60.0] + [100.0] * 7,
+    }
+    payload = {"countries": {"Brazil": counts, "Mexico": counts}, "plotting_dates": {}}
+    return json.dumps(payload).encode()
+
+
 def expected(rows: list[dict[str, Any]], **const: Any) -> pd.DataFrame:
     df = pd.DataFrame([{**const, **r} for r in rows])
     df["week_start"] = pd.to_datetime(df["week_start"])

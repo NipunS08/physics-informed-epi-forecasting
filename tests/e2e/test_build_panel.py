@@ -13,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import yaml
-from helpers import FIXTURES, opendengue_zip, seed, weather_json
+from helpers import FIXTURES, covariants_json, humidity_json, opendengue_zip, seed, weather_json
 from stubs import NoNetworkSession
 
 from epiforecast.config import load_countries, parse_disease_config
@@ -58,6 +58,9 @@ def seed_fixture_cache(root: Path) -> None:
             pid = point_id(p.lat, p.lon)
             body = weather_json(p.lat, p.lon, "2013-12-30", "2026-12-06", offset=float(i))
             seed(root, f"weather/{pid}", body, f"{pid}.json")
+            hum = humidity_json(p.lat, p.lon, "2013-12-30", "2026-12-06", offset=float(i))
+            seed(root, f"weather_humidity/{pid}", hum, f"{pid}.json")
+    seed(root, "covariants/clusters", covariants_json(), "EUClusters_data.json")
 
 
 def build(tmp: Path, out: Path):
@@ -87,8 +90,10 @@ def test_e2e1_build_from_fixtures(tmp_path) -> None:
     expected_cov = [
         "people_vaccinated_per_100",
         "rainfall_mm",
+        "specific_humidity_gkg",
         "stringency_index",
         "temperature_c",
+        "variant_novel_share",
         "woy_cos",
         "woy_sin",
     ]

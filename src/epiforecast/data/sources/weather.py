@@ -1,4 +1,6 @@
-"""Open-Meteo historical archive (ERA5) -> weekly population-weighted temperature / rainfall."""
+"""Open-Meteo historical archive (ERA5) -> weekly population-weighted temperature / rainfall,
+and (Step 6, source ``weather_humidity``) specific humidity from daily dew point and surface
+pressure."""
 
 from __future__ import annotations
 
@@ -41,6 +43,10 @@ def _points(options: Mapping[str, Any], countries: Sequence[str]) -> dict[str, l
 
 class WeatherLoader:
     name = "weather"
+    # daily Open-Meteo variables requested (and cached) for every point
+    daily_vars: tuple[str, ...] = tuple(FIELDS)
+    # covariate field -> within-week aggregation of its daily values
+    fields: dict[str, str] = FIELDS
 
     def __init__(self, pause_s: float = PAUSE_S) -> None:
         self.pause_s = pause_s
@@ -59,7 +65,7 @@ class WeatherLoader:
                 if pid in seen:
                     continue
                 seen.add(pid)
-                key = f"weather/{pid}"
+                key = f"{self.name}/{pid}"
                 uncached = refresh or not cache.has(key)
                 if uncached and not cache.offline and paths:
                     time.sleep(self.pause_s)
@@ -72,7 +78,7 @@ class WeatherLoader:
                             "longitude": f"{lon:.2f}",
                             "start_date": ARCHIVE_START,
                             "end_date": end.strftime("%Y-%m-%d"),
-                            "daily": ",".join(FIELDS),
+                            "daily": ",".join(self.daily_vars),
                             "timezone": "UTC",
                         },
                         filename=f"{pid}.json",
@@ -81,18 +87,22 @@ class WeatherLoader:
                 )
         return paths
 
-    @staticmethod
-    def read_point(path: Path) -> pd.DataFrame:
+    def read_point(self, path: Path) -> pd.DataFrame:
         payload = json.loads(path.read_text(encoding="utf-8"))
         daily = payload.get("daily")
         if not daily or "time" not in daily:
             raise SchemaError(f"{path}: Open-Meteo response has no 'daily' block")
         df = pd.DataFrame({"date": pd.to_datetime(daily["time"])})
-        for f in FIELDS:
+        for f in self.daily_vars:
             if f not in daily:
                 raise SchemaError(f"{path}: Open-Meteo response lacks '{f}'")
             df[f] = pd.to_numeric(pd.Series(daily[f], dtype="object")).astype("float64")
-        return df
+        return self.derive(df)
+
+    @staticmethod
+    def derive(daily: pd.DataFrame) -> pd.DataFrame:
+        """Daily covariate fields computed from the requested variables (none here)."""
+        return daily
 
     def load_covariates(
         self,
@@ -105,9 +115,11 @@ class WeatherLoader:
         options: Mapping[str, Any],
     ) -> tuple[pd.DataFrame, DropReport]:
         report = DropReport(self.name)
-        unknown = [f for f in fields if f not in FIELDS]
+        unknown = [f for f in fields if f not in self.fields]
         if unknown:
-            raise ConfigError(f"weather: unsupported fields {unknown}; known {sorted(FIELDS)}")
+            raise ConfigError(
+                f"{self.name}: unsupported fields {unknown}; known {sorted(self.fields)}"
+            )
         by_name = {p.stem: p for p in paths}
         pts = _points(options, countries)
         first = iso_week_start(pd.Series([pd.Timestamp(start)])).iloc[0]
@@ -128,7 +140,7 @@ class WeatherLoader:
                         date_col="date",
                         value_cols=[f],
                         by=["location"],
-                        how=FIELDS[f],  # type: ignore[arg-type]
+                        how=self.fields[f],  # type: ignore[arg-type]
                     )
                     report.add("partial_week", int(wk.attrs["n_partial_weeks"]))
                     per_field.append(wk.set_index("week_start")[f])
@@ -153,4 +165,31 @@ class WeatherLoader:
         return df[["location", "week_start", *fields]].reset_index(drop=True), report
 
 
+def specific_humidity(dew_point_c: pd.Series, pressure_hpa: pd.Series) -> pd.Series:
+    """Specific humidity in g/kg from dew point (deg C) and surface pressure (hPa): vapour
+    pressure from the Magnus formula (Bolton 1980), then q = 0.622 e / (p - 0.378 e)."""
+    e = 6.112 * np.exp(17.67 * dew_point_c / (dew_point_c + 243.5))
+    out: pd.Series = 1000.0 * 0.622 * e / (pressure_hpa - 0.378 * e)
+    return out
+
+
+class HumidityLoader(WeatherLoader):
+    """Step 6: weekly mean specific humidity (g/kg), the humidity measure linked to influenza
+    transmission (Shaman & Kohn 2009). Cached separately from the temperature / rainfall files
+    so adding it needs no refetch of those."""
+
+    name = "weather_humidity"
+    daily_vars = ("dew_point_2m_mean", "surface_pressure_mean")
+    fields = {"specific_humidity": "mean"}  # noqa: RUF012
+
+    @staticmethod
+    def derive(daily: pd.DataFrame) -> pd.DataFrame:
+        out = daily.copy()
+        out["specific_humidity"] = specific_humidity(
+            out["dew_point_2m_mean"], out["surface_pressure_mean"]
+        )
+        return out
+
+
 LOADER = register_source(WeatherLoader())
+HUMIDITY_LOADER = register_source(HumidityLoader())
