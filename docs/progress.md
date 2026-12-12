@@ -268,7 +268,7 @@ best Step 4 baselines:
 "Test" = origins after the development period (COVID from 2021-07, flu from 2015, dengue from
 2017), which played no part in any choice.
 
-1. **The neural ODE does not beat the foundation models.** It is 6–17% behind the best zero-shot
+1. **The neural ODE does not beat the foundation models.** Its error is 8–16% higher than the best zero-shot
    model for each disease (COVID 0.89 vs TimesFM 0.77, flu 0.84 vs Chronos 0.73, dengue 0.77 vs
    Chronos 0.71). Caveat from Step 4: those models may have seen these public series in
    pretraining.
@@ -287,7 +287,7 @@ best Step 4 baselines:
    own extrapolation (`pinn_extrap`) is much better for COVID (0.87, close to the neural ODE)
    because the tanh network continues the recent trend smoothly, but fails for the seasonal
    diseases (flu 1.29, dengue 1.39), where it cannot turn a season around.
-6. **Intervals stay calibrated** for the new models (50%: 0.45–0.51, 95%: 0.91–0.94).
+6. **Intervals stay calibrated** for the new models (50%: 0.45–0.51, 95%: 0.91–0.95).
 
 Run cost: neural ODE ~2 min (COVID) and ~10 min (all) on 8 workers; the full Step 5 run with the
 PINN (one fit per location and origin, ~2.5 s for 12 weeks) took 54.5 min (`make
