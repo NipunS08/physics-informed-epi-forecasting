@@ -13,25 +13,16 @@ from epiforecast import paths
 from epiforecast.config.loader import ConfigError, _format_validation_error, _read_yaml
 from epiforecast.config.schema import _Strict
 
-ModelName = Literal[
-    "naive",
-    "seasonal_naive",
-    "physics",
-    "lightgbm",
-    "lstm",
-    "patchtst",
-    "chronos",
-    "timesfm",
-    "neural_ode",
-    "pinn",
-    "pinn_extrap",
-]
 # one location at a time (pinn, pinn_extrap: Step 5 reference, one fit per location and origin)
 LOCAL_MODELS: tuple[str, ...] = ("naive", "seasonal_naive", "physics", "pinn", "pinn_extrap")
 # trained on all locations (neural_ode: Step 5 main model)
 TRAINED_MODELS: tuple[str, ...] = ("lightgbm", "lstm", "patchtst", "neural_ode")
 ZERO_SHOT_MODELS: tuple[str, ...] = ("chronos", "timesfm")  # pretrained, never trained here
 MODELS: tuple[str, ...] = LOCAL_MODELS + TRAINED_MODELS + ZERO_SHOT_MODELS
+# Step 6: variants of the neural ODE (per disease, ``ode_variants``) are named neural_ode_<x>;
+# ensembles (``ensembles``) are combinations of saved forecasts, named ens_<x>.
+VARIANT_PREFIX = "neural_ode_"
+ENSEMBLE_PREFIX = "ens_"
 
 
 class OriginGrid(_Strict):
@@ -139,6 +130,50 @@ class PINNConfig(_Strict):
     seed: int = 0
 
 
+class ODEVariant(_Strict):
+    """Step 6: a neural ODE that differs from the disease's ``neural_ode`` in the fields set
+    here (None = as ``neural_ode``). Used for the input, global-vs-local and tuning
+    comparisons; every variant is scored through the same backtest."""
+
+    inputs: list[str] | None = None  # covariate columns (None = the disease's ode_inputs)
+    calendar: bool | None = None  # None = the disease's ode_calendar
+    # 6b: one model per location (trained on that location's windows only) instead of one
+    # model for all locations; at least `per_location_min_samples` windows per location
+    per_location: bool = False
+    per_location_min_samples: int = Field(default=4, ge=1)
+    # 6b: a learned vector per location (size; 0 = none) added to the encoder's static inputs
+    location_embedding: int = Field(default=0, ge=0)
+    context_weeks: int | None = Field(default=None, ge=4)
+    hidden: int | None = Field(default=None, ge=2)
+    lr: float | None = Field(default=None, gt=0)
+    epochs: int | None = Field(default=None, ge=1)
+    weight_decay: float | None = Field(default=None, ge=0)
+    seed: int | None = None
+    # 6d: average the predicted log changes of nets trained from seeds seed, seed+1, ...
+    n_seeds: int = Field(default=1, ge=1)
+
+    def training(self, base: NeuralODEConfig) -> NeuralODEConfig:
+        update = {
+            k: getattr(self, k)
+            for k in ("hidden", "lr", "epochs", "weight_decay")
+            if getattr(self, k) is not None
+        }
+        return base.model_copy(update=update)
+
+
+class EnsembleConfig(_Strict):
+    """Step 6c: a combination of the point forecasts of `members` (models of the same disease)
+    on each (location, origin, horizon). ``equal``: arithmetic mean. ``inverse_error``: weights
+    proportional to 1 / mean absolute log error of each member over target weeks observed in
+    the `calibration_weeks` before the origin (same disease and horizon, all locations); equal
+    weights while a member has fewer than `min_errors` such errors."""
+
+    members: list[str] = Field(min_length=2)
+    weights: Literal["equal", "inverse_error"] = "equal"
+    calibration_weeks: int = Field(default=104, ge=4)
+    min_errors: int = Field(default=20, ge=1)
+
+
 class TrainedConfig(_Strict):
     """Settings of the models trained here (LightGBM, LSTM, PatchTST). Each is a global model
     per disease: trained on every location's as-of history at the first origin of a block of
@@ -168,7 +203,7 @@ class DiseaseBacktest(_Strict):
     context_weeks: int = Field(default=52, ge=4)  # input window of the trained models
     refit_weeks: int = Field(default=26, ge=1)  # trained models are retrained this often
     origins: OriginGrid
-    models: list[ModelName] = Field(min_length=1)
+    models: list[str] = Field(min_length=1)
     # Step 5 neural ODE inputs: covariate columns (None = the disease config's non-calendar
     # covariates) and whether beta may use the time of year of each forecast day.
     ode_inputs: list[str] | None = None
@@ -176,9 +211,18 @@ class DiseaseBacktest(_Strict):
     # Step 5: origins before this date are the development period on which model settings
     # were chosen; the report scores it separately from the (test) rest.
     dev_end: date | None = None
+    # Step 6 neural ODE variants (names start with neural_ode_); list a variant in `models` to
+    # run it in a full backtest, or pass it to ``--models`` (e.g. for dev-only tuning runs)
+    ode_variants: dict[str, ODEVariant] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _check(self) -> DiseaseBacktest:
+        bad = [v for v in self.ode_variants if not v.startswith(VARIANT_PREFIX) or v in MODELS]
+        if bad:
+            raise ValueError(f"ode_variants must be named {VARIANT_PREFIX}<x>: {bad}")
+        unknown = [m for m in self.models if m not in MODELS and m not in self.ode_variants]
+        if unknown:
+            raise ValueError(f"unknown models {unknown}")
         if "naive" not in self.models:
             raise ValueError("models must include 'naive' (the MASE / relative-error reference)")
         if len(set(self.models)) != len(self.models):
@@ -197,6 +241,19 @@ class BacktestConfig(_Strict):
     zero_shot: ZeroShotConfig = Field(default_factory=ZeroShotConfig)
     pinn: PINNConfig = Field(default_factory=PINNConfig)
     diseases: dict[str, DiseaseBacktest] = Field(min_length=1)
+    # Step 6c ensembles, computed for every disease that has all their members
+    ensembles: dict[str, EnsembleConfig] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _check_ensembles(self) -> BacktestConfig:
+        bad = [e for e in self.ensembles if not e.startswith(ENSEMBLE_PREFIX)]
+        if bad:
+            raise ValueError(f"ensembles must be named {ENSEMBLE_PREFIX}<x>: {bad}")
+        return self
+
+    def known_models(self, disease: str) -> tuple[str, ...]:
+        """Every model name a backtest of `disease` can run (built-in and variants)."""
+        return MODELS + tuple(self.diseases[disease].ode_variants)
 
     @model_validator(mode="after")
     def _check_patches(self) -> BacktestConfig:

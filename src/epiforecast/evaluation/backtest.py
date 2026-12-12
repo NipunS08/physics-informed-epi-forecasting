@@ -21,6 +21,7 @@ import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -128,14 +129,17 @@ def plan_jobs(
         if diseases and d not in diseases:
             continue
         cutoffs = dc.origins.cutoffs()
-        chosen = [m for m in dc.models if not models or m in models]
+        if models:  # an ode_variant may be run without being listed in the disease's models
+            chosen = [m for m in models if m in dc.models or m in dc.ode_variants]
+        else:
+            chosen = list(dc.models)
         locs = tuple(c for c in dc.countries if not countries or c in countries)
         if not locs:
             continue
         for m in chosen:
             if m in ZERO_SHOT_MODELS:
                 jobs.append(GlobalJob(d, m, tuple(cutoffs), locs))
-            elif m in TRAINED_MODELS:
+            elif m in TRAINED_MODELS or m in dc.ode_variants:
                 jobs.extend(GlobalJob(d, m, b, locs) for b in _blocks(cutoffs, dc.refit_weeks))
         local = tuple(m for m in chosen if m in LOCAL_MODELS)
         if not local:
@@ -153,9 +157,12 @@ def plan_jobs(
     return jobs
 
 
-def ode_inputs_of(disease: str, cfg: BacktestConfig) -> tuple[str, ...]:
-    """Covariate columns the neural ODE reads for `disease` (see DiseaseBacktest.ode_inputs)."""
+def ode_inputs_of(disease: str, cfg: BacktestConfig, variant: str | None = None) -> tuple[str, ...]:
+    """Covariate columns the neural ODE (or its Step 6 `variant`) reads for `disease` (see
+    DiseaseBacktest.ode_inputs and ODEVariant.inputs)."""
     dc = cfg.diseases[disease]
+    if variant is not None and dc.ode_variants[variant].inputs is not None:
+        return tuple(dc.ode_variants[variant].inputs or ())
     if dc.ode_inputs is not None:
         return tuple(dc.ode_inputs)
     covs = load_disease_config(disease).covariates
@@ -172,22 +179,49 @@ def make_global_model(
     lag, stale = cfg.reporting_lag_weeks, cfg.max_staleness_weeks
     if model in ZERO_SHOT_MODELS:
         return ZeroShot(model, cfg.zero_shot, lag, stale)
-    if model == "neural_ode":
-        from epiforecast.physics_informed.neural_ode import NeuralODEModel
+    if model == "neural_ode" or model in dc.ode_variants:
+        from epiforecast.physics_informed.neural_ode import NeuralODEModel, PerLocationNeuralODE
         from epiforecast.physics_informed.spec import ode_spec
 
         fc = fit_cfg.diseases.get(disease) if fit_cfg is not None else None
         spec = ode_spec(load_disease_config(disease), fc.initial_state if fc else None)
-        return NeuralODEModel(
-            dc.context_weeks,
-            cfg.horizons,
-            cfg.trained,
-            lag,
-            stale,
-            spec=spec,
-            inputs=ode_inputs_of(disease, cfg),
-            use_calendar=dc.ode_calendar,
+        if model == "neural_ode":
+            return NeuralODEModel(
+                dc.context_weeks,
+                cfg.horizons,
+                cfg.trained,
+                lag,
+                stale,
+                spec=spec,
+                inputs=ode_inputs_of(disease, cfg),
+                use_calendar=dc.ode_calendar,
+            )
+        v = dc.ode_variants[model]
+        trained = cfg.trained.model_copy(
+            update={
+                "neural_ode": v.training(cfg.trained.neural_ode),
+                "seed": cfg.trained.seed if v.seed is None else v.seed,
+            }
         )
+        kwargs: dict[str, Any] = {
+            "spec": spec,
+            "inputs": ode_inputs_of(disease, cfg, model),
+            "use_calendar": dc.ode_calendar if v.calendar is None else v.calendar,
+            "location_embedding": v.location_embedding,
+            "n_seeds": v.n_seeds,
+        }
+        ctx = v.context_weeks or dc.context_weeks
+        if v.per_location:
+            return PerLocationNeuralODE(
+                ctx,
+                cfg.horizons,
+                trained,
+                lag,
+                stale,
+                min_samples=v.per_location_min_samples,
+                **kwargs,
+            )
+        return NeuralODEModel(ctx, cfg.horizons, trained, lag, stale, **kwargs)
     kinds = {"lightgbm": LightGBMModel, "lstm": LSTMModel, "patchtst": PatchTSTModel}
     if model not in kinds:
         raise KeyError(f"'{model}' is not a global model")

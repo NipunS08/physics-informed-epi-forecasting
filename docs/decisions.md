@@ -399,3 +399,126 @@ order).
   log-space residual weighs small compartments (E, I ~1e-4) as much as S. The physics weight was
   set on synthetic SEIR data with β falling mid-window (1, 10, 100 all recover β within 2%; 10
   keeps the residual small without hurting the data fit), not on the backtest.
+
+# Step 6 (improve the neural ODE) decisions
+
+Scope from the Step 6 brief: (6a) better inputs for the Step 5 weak spots (COVID growth, flu
+peaks), (6b) global vs per-country training, (6c) ensembles with the foundation models, (6d)
+honest tuning on the development periods. Everything is scored through the Step 3 backtest on the
+same cells. Code: `data/sources/covariants.py`, `data/sources/weather.py` (`HumidityLoader`),
+`physics_informed/neural_ode.py` (location embedding, `PerLocationNeuralODE`, seed averaging),
+`evaluation/ensembles.py`, the `--dev-only` CLI flag; settings in `configs/backtest.yaml`
+(`ode_variants` per disease, `ensembles`).
+
+## 2026-12-12 · Variants are configuration, not code
+- **Done:** each disease in `backtest.yaml` has `ode_variants`: named neural ODEs (`neural_ode_<x>`)
+  that differ from its `neural_ode` only in the fields set (inputs, per-location training,
+  location embedding, context window, hidden size, learning rate, seed, number of seeds). A variant
+  runs through the same jobs, blocks, windows and loss as `neural_ode`. The base `neural_ode`
+  now lists its Step 5 inputs explicitly (`ode_inputs`) so adding covariates to a disease config
+  cannot change it; a dev-only rerun reproduces the saved Step 5 forecasts exactly (max
+  difference 0).
+- **Why:** every comparison in Step 6 (and the Step 8 ablations) is then one line of config, and
+  the tuning log is the config itself.
+
+## 2026-12-12 · 6a COVID input: share of recently emerged variants (CoVariants), 6-week lag
+- **Done:** a new source `covariants` reads CoVariants.org's per-country clade counts (GISAID
+  sequences by two-week collection period; the counts behind OWID's variant charts, whose CSV
+  downloads refuse scripted requests). Covariate `variant_novel_share` = share of a period's
+  sequences in clades that were below 5% twelve weeks earlier ("how much of the virus is a
+  recently emerged variant"); periods with fewer than 20 sequences have no value. All 9 COVID
+  countries are covered; Colombia, Peru, China and India have many thin periods (72–99 usable
+  periods of ~125). Each period's value is placed on the week starting 6 weeks after the period
+  ends, so the as-of cut lets an origin see it only from then on.
+- **Why:** variant replacement (Alpha, Delta, the Omicron sub-lineages) drove COVID growth phases,
+  the neural ODE's weakest phase. The lag: sequences are uploaded weeks after collection, and the
+  cached file is today's vintage. CDC's analysis of GISAID submissions (Ohlsen et al., Emerg.
+  Infect. Dis. 2022) shows median collection-to-submission lags of weeks to months, longer in
+  lower-income countries; 6 weeks is a middle value for our mostly upper-middle-income countries,
+  chosen before any run and not tuned. It is still optimistic in one way (late uploads are in the
+  file) and pessimistic for the USA and Canada, whose uploads were faster. Nothing is
+  forward-filled in the data layer (T-LEAK-3); the model's covariate windows carry the last
+  earlier value, as for every covariate.
+
+## 2026-12-12 · 6a flu input: specific humidity (Open-Meteo)
+- **Done:** a new source `weather_humidity` downloads daily dew point and surface pressure for
+  the same population-weighted points as temperature (separate cache files, so the Step 1 weather
+  files are not refetched) and computes specific humidity (g/kg, Magnus/Bolton vapour pressure),
+  averaged per week. Flu already had temperature since Step 5, so "temperature and humidity" means
+  adding humidity.
+- **Why:** absolute (specific) humidity, not relative humidity, is the measure linked to
+  influenza survival and transmission (Shaman & Kohn 2009; Shaman et al. 2010). Surface pressure
+  matters for high cities (Mexico City ~780 hPa). Real-time weather would be available within days,
+  so the same as-of rule as temperature applies.
+
+## 2026-12-12 · 6b per-country training and a per-country vector
+- **Done:** two options. `per_location: true` trains one neural ODE per country on that
+  country's windows only (same architecture and training; a country with fewer than 4 windows
+  at a block's training origin gets no forecast). `location_embedding: k` keeps one model for all
+  countries but adds a learned k-vector per country to the encoder's static inputs; these are the
+  only country-specific parameters (the β network and the ODE stay shared; ρ cancels in the
+  log-change target, so there is no per-country ρ to learn). A country not seen in training gets
+  the zero vector, so the model still forecasts it.
+- **Why:** the Step 5 model was already global with everything shared; 6b asks whether
+  per-country fitting or country-specific parameters do better. For Step 7 (train on two diseases,
+  forecast the third) the design keeps the disease-specific parts (the compartment ODE and its
+  number of β channels, from the config) separate from the shared parts (encoder and β network
+  inputs), and keys countries by ISO code so BRA/COL/PER can share a vector across diseases;
+  unseen countries or diseases fall back to the zero vector.
+
+## 2026-12-12 · 6c ensembles are computed from saved forecasts
+- **Done:** `ensembles` in `backtest.yaml` combine members' point forecasts per (disease,
+  location, origin, horizon), only where every member has one. `equal` is the arithmetic mean;
+  `inverse_error` weights each member by 1 / its mean absolute log error over target weeks that
+  ended before the origin (last 104 weeks, same disease and horizon, all locations; equal weights
+  until every member has 20 such errors), the same causal window as the intervals. Ensemble rows
+  are recomputed on every run (`with_ensembles`), then get split-conformal intervals from their own
+  past errors and are scored like any model. Controls: `ens_fm` (Chronos + TimesFM) and
+  `ens_lgbm_fm` (LightGBM + both), so "adding physics helps" is tested against "adding any second
+  opinion helps".
+- **Why:** the brief's key comparison is whether the neural ODE adds information to the
+  foundation models. Without the FM-only and LightGBM controls an ensemble gain could just be
+  averaging.
+
+## 2026-12-12 · 6d protocol: dev-only runs, 3 seeds, a rule fixed in advance
+- **Done:** tuning runs use `epiforecast backtest --dev-only`, which keeps only origins before
+  each disease's `dev_end` (COVID 2021-07-01, flu 2015-01-01, dengue 2017-01-01, the Step 5 split,
+  recorded in `backtest.yaml`), writing to `reports/step6_dev/`. Training blocks start at the same
+  first origin, so a dev forecast is identical to the full run's forecast at that origin. The
+  seed alone moves dev relative MAE by up to 0.16 (COVID 1.25–1.41, flu 0.90–0.99, dengue
+  1.04–1.09), so single runs cannot rank options. Rule, fixed after the first stage A run showed this spread
+  and before the seed repeats: an option is kept for a disease if the mean of its dev relative MAE over seeds 0, 1, 2 is below the base's mean.
+  Stage A compared the inputs (6a), per-country training and the embedding (6b); stage B tuned the
+  hidden size and the input window on top of each disease's stage A choice, each candidate being
+  the average of 3 seeds; the final model is the stage B winner. The test period was then scored
+  once, in one full run; nothing was changed after it.
+- **Why:** choosing on the scores a model is judged on leaks test performance into it. Averaging
+  three seeds (`n_seeds: 3`) also lowers the variance of the final model: on dev the 3-seed
+  average beats the mean single seed for every disease (COVID 1.28 vs 1.31, flu 0.94 vs 0.96,
+  dengue 1.055 vs 1.064).
+
+## 2026-12-12 · 6d what the dev runs chose (frozen before the full run)
+Dev relative MAE vs naive, mean over seeds 0–2 (stage A) or of the 3-seed-average model (stage B);
+lower is better. All numbers from `reports/step6_dev/`.
+
+| stage | candidate | COVID | flu | dengue |
+|---|---|---:|---:|---:|
+| A | Step 5 `neural_ode` (seeds 0–2) | 1.307 | 0.957 | 1.064 |
+| A | + variant share (COVID) / + humidity (flu) | 1.492 | **0.923** | – |
+| A | + per-country vector (embedding 4) | **1.260** | 0.967 | **1.057** |
+| A | one model per country (seed 0 only; far worse) | 2.14 | 1.24 | 1.60 |
+| B | stage A choice, 3-seed average | 1.224 | 0.893 | 1.051 |
+| B | hidden 64 | 1.279 | 1.055 | 1.121 |
+| B | shorter window (13 / 26 / 26 weeks) | 1.364 | **0.870** | 1.066 |
+| B | longer window (52 / 104 / 104 weeks) | **1.222** | 0.895 | **1.023** |
+
+- **Done:** the final `neural_ode_tuned` is, for COVID, the per-country vector with a 52-week
+  window; for flu, humidity with a 26-week window; for dengue, the per-country vector with a
+  104-week window; each the average of 3 seeds, other settings as Step 5. The COVID window choice
+  (1.222 vs 1.224) is a tie decided by the rule. Configurations tried (distinct settings,
+  seeds not counted): COVID 8, flu 8, dengue 7; single-seed training runs: 22, 22, 19. The
+  variant input and per-country training were dropped; they are still run on all origins and
+  reported as ablations.
+- **Why:** the rule above, applied mechanically. The differences in stage B are mostly within
+  the seed spread, so the gain from tuning is expected to be small; the larger, more reliable
+  changes are humidity (flu), the per-country vector and seed averaging.

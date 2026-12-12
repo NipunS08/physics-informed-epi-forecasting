@@ -1,6 +1,15 @@
 {
   "entries": [
     {
+      "key": "covariants/clusters",
+      "n_bytes": 2591592,
+      "relpath": "covariants/2026-12-12/EUClusters_data.json",
+      "retrieved_at": "2026-12-12T03:21:25Z",
+      "sha256": "71d1e7d33af4c800c1eefb2ade4275af79535c4a37d19be8f6806b7c6b94358d",
+      "source_version": null,
+      "url": "https://raw.githubusercontent.com/hodcroftlab/covariants/master/cluster_tables/EUClusters_data.json"
+    },
+    {
       "key": "flunet/ALL",
       "n_bytes": 8510794,
       "relpath": "flunet/2026-12-11/ALL.csv",
@@ -602,6 +611,501 @@
       "sha256": "36d4d75f61760609776692741a65c36e05bded023bf2016dce35b9feba38fcac",
       "source_version": null,
       "url": "https://archive-api.open-meteo.com/v1/archive?latitude=7.12&longitude=-73.12&start_date=2010-01-01&end_date=2026-12-06&daily=temperature_2m_mean%2Cprecipitation_sum&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/-12.05_-77.04",
+      "n_bytes": 148756,
+      "relpath": "weather_humidity/2026-12-12/-12.05_-77.04.json",
+      "retrieved_at": "2026-12-12T03:26:19Z",
+      "sha256": "a64151a48c4de2d93abb7b3cbefc6241ae44d2a8dfef09ecb3c7ecc4bced90db",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-12.05&longitude=-77.04&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/-15.79_-47.88",
+      "n_bytes": 147426,
+      "relpath": "weather_humidity/2026-12-12/-15.79_-47.88.json",
+      "retrieved_at": "2026-12-12T03:21:32Z",
+      "sha256": "26072be4113503bf186b6d16a5b13d6df3947e905e64bfa7432a52223785a21e",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-15.79&longitude=-47.88&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/-16.41_-71.54",
+      "n_bytes": 146330,
+      "relpath": "weather_humidity/2026-12-12/-16.41_-71.54.json",
+      "retrieved_at": "2026-12-12T03:26:20Z",
+      "sha256": "f90b27dbc0599ac8f3cd346877ffd9fe706ab4127d64f53e5f4ebd84040c3847",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-16.41&longitude=-71.54&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/-19.92_-43.94",
+      "n_bytes": 147959,
+      "relpath": "weather_humidity/2026-12-12/-19.92_-43.94.json",
+      "retrieved_at": "2026-12-12T03:21:27Z",
+      "sha256": "70316c3272e9304d59ab0d39d8f25f14b0de0d3f305a6a861b6cee32afa4fac7",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-19.92&longitude=-43.94&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/-22.91_-43.17",
+      "n_bytes": 154920,
+      "relpath": "weather_humidity/2026-12-12/-22.91_-43.17.json",
+      "retrieved_at": "2026-12-12T03:21:26Z",
+      "sha256": "272505e50c21b2090e1dd31ea43ac8317958bfcbfe5198dedda1c0b95ab0a344",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-22.91&longitude=-43.17&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/-23.55_-46.63",
+      "n_bytes": 148372,
+      "relpath": "weather_humidity/2026-12-12/-23.55_-46.63.json",
+      "retrieved_at": "2026-12-12T03:21:25Z",
+      "sha256": "381f78c4c71995b2bcc6913824a3e109b07c38c2e4216bc32756305cb57af7b5",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-23.55&longitude=-46.63&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/-3.12_-60.02",
+      "n_bytes": 154925,
+      "relpath": "weather_humidity/2026-12-12/-3.12_-60.02.json",
+      "retrieved_at": "2026-12-12T03:21:30Z",
+      "sha256": "8510189668a7944ce3ba66fac02200af9e230bd04f86ac82cd5c5ea21d49c7b1",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-3.12&longitude=-60.02&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/-3.75_-73.25",
+      "n_bytes": 151776,
+      "relpath": "weather_humidity/2026-12-12/-3.75_-73.25.json",
+      "retrieved_at": "2026-12-12T03:26:24Z",
+      "sha256": "c9fd5a94fe08c3f63cd69dbddd55b4830683e7957f5cf79082bec3442cd72f41",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-3.75&longitude=-73.25&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/-30.03_-51.23",
+      "n_bytes": 154147,
+      "relpath": "weather_humidity/2026-12-12/-30.03_-51.23.json",
+      "retrieved_at": "2026-12-12T03:21:31Z",
+      "sha256": "6b00a0ba3af88b566b206dac7185c0e7835bbcffdb2186a684ee1a4c7ac7670b",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-30.03&longitude=-51.23&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/-5.19_-80.63",
+      "n_bytes": 154926,
+      "relpath": "weather_humidity/2026-12-12/-5.19_-80.63.json",
+      "retrieved_at": "2026-12-12T03:26:23Z",
+      "sha256": "deb04f02ad4d1b96b8ddc5da6b83cf4fa56bc57afcdb39b7ce8de3c25978a1a3",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-5.19&longitude=-80.63&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/-6.77_-79.84",
+      "n_bytes": 154925,
+      "relpath": "weather_humidity/2026-12-12/-6.77_-79.84.json",
+      "retrieved_at": "2026-12-12T03:26:21Z",
+      "sha256": "89ec444d91be1b8f6ccc64d9f75b888f2034c8ef17d9d27a1815271aff9be7d1",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-6.77&longitude=-79.84&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/-8.05_-34.88",
+      "n_bytes": 154925,
+      "relpath": "weather_humidity/2026-12-12/-8.05_-34.88.json",
+      "retrieved_at": "2026-12-12T03:21:29Z",
+      "sha256": "a6b32a33fc9a9e61183d3958541054292958b166e50af93ae478b35425fd95f8",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-8.05&longitude=-34.88&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/-8.11_-79.03",
+      "n_bytes": 154924,
+      "relpath": "weather_humidity/2026-12-12/-8.11_-79.03.json",
+      "retrieved_at": "2026-12-12T03:26:20Z",
+      "sha256": "fa033877983ebedaa4100d901b4d2d487edfd2f938e4a2cd52bd6425ff463c7a",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=-8.11&longitude=-79.03&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/10.39_-75.48",
+      "n_bytes": 154925,
+      "relpath": "weather_humidity/2026-12-12/10.39_-75.48.json",
+      "retrieved_at": "2026-12-12T03:24:20Z",
+      "sha256": "e70fa4b9e47b924f98f9d4e0895d791d9adc08974a703ed8eb01aa5c28cd9cbd",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=10.39&longitude=-75.48&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/10.97_-74.80",
+      "n_bytes": 154854,
+      "relpath": "weather_humidity/2026-12-12/10.97_-74.80.json",
+      "retrieved_at": "2026-12-12T03:23:22Z",
+      "sha256": "2ae650cf6417d1ab195a3eddcdbb0ea200083fa6fa034c93c98d24ba26e7cf1a",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=10.97&longitude=-74.80&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/12.97_77.59",
+      "n_bytes": 148171,
+      "relpath": "weather_humidity/2026-12-12/12.97_77.59.json",
+      "retrieved_at": "2026-12-12T03:24:23Z",
+      "sha256": "1dc0d2022b8b55c49977960b2bbab5e33eff589eb628e62be593587b0b5d4ba5",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=12.97&longitude=77.59&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/13.08_80.27",
+      "n_bytes": 154887,
+      "relpath": "weather_humidity/2026-12-12/13.08_80.27.json",
+      "retrieved_at": "2026-12-12T03:24:23Z",
+      "sha256": "a4e320c9f7547a5169986833d2d10945a7b90b5dca4fed4314161f46d0c30c4a",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=13.08&longitude=80.27&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/17.39_78.49",
+      "n_bytes": 148191,
+      "relpath": "weather_humidity/2026-12-12/17.39_78.49.json",
+      "retrieved_at": "2026-12-12T03:25:19Z",
+      "sha256": "36646cb8edfe9d0ee24828467f77413f775739886df2303e4683a039c1c94e65",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=17.39&longitude=78.49&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/19.04_-98.21",
+      "n_bytes": 145382,
+      "relpath": "weather_humidity/2026-12-12/19.04_-98.21.json",
+      "retrieved_at": "2026-12-12T03:25:25Z",
+      "sha256": "ca0dcd06262811d8939c5cb6108750de37f0db4afe685c0a3e30cea0e5267f37",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=19.04&longitude=-98.21&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/19.08_72.88",
+      "n_bytes": 154799,
+      "relpath": "weather_humidity/2026-12-12/19.08_72.88.json",
+      "retrieved_at": "2026-12-12T03:24:21Z",
+      "sha256": "8c594dc5686c34a2ff19a595d022f84ca44a391b9f201a024bf27feb59c9d132",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=19.08&longitude=72.88&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/19.43_-99.13",
+      "n_bytes": 145471,
+      "relpath": "weather_humidity/2026-12-12/19.43_-99.13.json",
+      "retrieved_at": "2026-12-12T03:25:22Z",
+      "sha256": "357fb7f12584ae9968fb21ae729f6295777b1e6f126cb2b66f15ce1e9aa0088c",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=19.43&longitude=-99.13&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/20.67_-103.35",
+      "n_bytes": 145952,
+      "relpath": "weather_humidity/2026-12-12/20.67_-103.35.json",
+      "retrieved_at": "2026-12-12T03:25:23Z",
+      "sha256": "dc55ef9f0404c252a0cca392b6dc243a8309d2976073bf31051ee64a7e3c3d4a",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=20.67&longitude=-103.35&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/20.97_-89.62",
+      "n_bytes": 154906,
+      "relpath": "weather_humidity/2026-12-12/20.97_-89.62.json",
+      "retrieved_at": "2026-12-12T03:26:18Z",
+      "sha256": "a238e2db790871a5c519e84cab15dfc0ab07e92e981f069927a28b6b5d6065b7",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=20.97&longitude=-89.62&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/21.16_-86.85",
+      "n_bytes": 154919,
+      "relpath": "weather_humidity/2026-12-12/21.16_-86.85.json",
+      "retrieved_at": "2026-12-12T03:25:27Z",
+      "sha256": "40e0c88b6cdd0d2e451a230e8ffd1f106ac84991f29abd514385aa933395d9d8",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=21.16&longitude=-86.85&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/22.54_114.06",
+      "n_bytes": 154051,
+      "relpath": "weather_humidity/2026-12-12/22.54_114.06.json",
+      "retrieved_at": "2026-12-12T03:23:19Z",
+      "sha256": "645fc9bdba6b5ca40e667affc8336e122d3ef7eb12dfa06605a47d0906856472",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=22.54&longitude=114.06&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/22.57_88.36",
+      "n_bytes": 153796,
+      "relpath": "weather_humidity/2026-12-12/22.57_88.36.json",
+      "retrieved_at": "2026-12-12T03:24:22Z",
+      "sha256": "a4059139853e17f15fff8ace01672c192f0674c5a03f5c3b8b512d074aed41e9",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=22.57&longitude=88.36&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/23.02_72.57",
+      "n_bytes": 151322,
+      "relpath": "weather_humidity/2026-12-12/23.02_72.57.json",
+      "retrieved_at": "2026-12-12T03:25:20Z",
+      "sha256": "1aeb83d60372ad54793b54b7f9037e8c55b39e75f9f21615b40fe0ddbf2fdf0a",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=23.02&longitude=72.57&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/23.13_113.26",
+      "n_bytes": 153723,
+      "relpath": "weather_humidity/2026-12-12/23.13_113.26.json",
+      "retrieved_at": "2026-12-12T03:22:23Z",
+      "sha256": "402f793a0a7b00f2b9f21245a95cfae0071aa2ed7f5f074fce7ca323d7f2120b",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=23.13&longitude=113.26&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/25.69_-100.32",
+      "n_bytes": 147431,
+      "relpath": "weather_humidity/2026-12-12/25.69_-100.32.json",
+      "retrieved_at": "2026-12-12T03:25:24Z",
+      "sha256": "ca4e1f36992fb642d0b93d70c74103f6cb9606c39102da43822dd5561ebef372",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=25.69&longitude=-100.32&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/25.76_-80.19",
+      "n_bytes": 154668,
+      "relpath": "weather_humidity/2026-12-12/25.76_-80.19.json",
+      "retrieved_at": "2026-12-12T03:28:22Z",
+      "sha256": "76673f05f4298e3e69a3c5259aa9b47b63d71c35f0e120980bdd8fbd4ed28fce",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=25.76&longitude=-80.19&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/28.61_77.21",
+      "n_bytes": 147068,
+      "relpath": "weather_humidity/2026-12-12/28.61_77.21.json",
+      "retrieved_at": "2026-12-12T03:24:21Z",
+      "sha256": "895d8297547fdb2ad6a134a3103aafdd51bdbb8bb7649c3507c26051ea28e78d",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=28.61&longitude=77.21&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/29.56_106.55",
+      "n_bytes": 147143,
+      "relpath": "weather_humidity/2026-12-12/29.56_106.55.json",
+      "retrieved_at": "2026-12-12T03:22:23Z",
+      "sha256": "20e2f19ab80be767817a6a9198350360a673865e1ace3ff78e4b17a6d4e23265",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=29.56&longitude=106.55&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/29.76_-95.37",
+      "n_bytes": 153813,
+      "relpath": "weather_humidity/2026-12-12/29.76_-95.37.json",
+      "retrieved_at": "2026-12-12T03:28:21Z",
+      "sha256": "5fbfe9fe64af5353b729eec97de0b29753f90288600a68a6d238180549fa3c0a",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=29.76&longitude=-95.37&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/3.45_-76.53",
+      "n_bytes": 148741,
+      "relpath": "weather_humidity/2026-12-12/3.45_-76.53.json",
+      "retrieved_at": "2026-12-12T03:23:22Z",
+      "sha256": "ad811bbf8ae8e9d33ee55f9db2679124778cba0796ef0fc90f523d5d7f455e99",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=3.45&longitude=-76.53&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/30.57_104.07",
+      "n_bytes": 146649,
+      "relpath": "weather_humidity/2026-12-12/30.57_104.07.json",
+      "retrieved_at": "2026-12-12T03:23:19Z",
+      "sha256": "10b5655b27b50b544ddf561acfaac3d00fe18521422e7ffb1f7c3aa0cee62d45",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=30.57&longitude=104.07&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/30.59_114.31",
+      "n_bytes": 152821,
+      "relpath": "weather_humidity/2026-12-12/30.59_114.31.json",
+      "retrieved_at": "2026-12-12T03:23:20Z",
+      "sha256": "4ea9b02aace458c03e82f086a94b14f7fea00d9e95f54265f443f57d56f94a22",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=30.59&longitude=114.31&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/31.23_121.47",
+      "n_bytes": 153028,
+      "relpath": "weather_humidity/2026-12-12/31.23_121.47.json",
+      "retrieved_at": "2026-12-12T03:22:22Z",
+      "sha256": "071486bd5942e85954334a319ed6731d696abc1ce028dd62a3851eae06908752",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=31.23&longitude=121.47&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/32.78_-96.80",
+      "n_bytes": 150469,
+      "relpath": "weather_humidity/2026-12-12/32.78_-96.80.json",
+      "retrieved_at": "2026-12-12T03:28:21Z",
+      "sha256": "8138a1053c1d22d4170eb6525a5d7bedffdf854283f3e55e4de112917378c463",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=32.78&longitude=-96.80&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/34.05_-118.24",
+      "n_bytes": 152195,
+      "relpath": "weather_humidity/2026-12-12/34.05_-118.24.json",
+      "retrieved_at": "2026-12-12T03:27:23Z",
+      "sha256": "de98e41875870e3bed4b732bc50d54a167a265c819ad1b0301bd0a9202293178",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=34.05&longitude=-118.24&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/38.91_-77.04",
+      "n_bytes": 153308,
+      "relpath": "weather_humidity/2026-12-12/38.91_-77.04.json",
+      "retrieved_at": "2026-12-12T03:28:22Z",
+      "sha256": "f9c68c044591465ebe4f3819573cde7cb86e94d57b9f6a65f46c79d0525b08ed",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=38.91&longitude=-77.04&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/39.90_116.41",
+      "n_bytes": 154003,
+      "relpath": "weather_humidity/2026-12-12/39.90_116.41.json",
+      "retrieved_at": "2026-12-12T03:22:22Z",
+      "sha256": "7199c3da90db2b7f5b023ce0c442c1af04fe07635067af7013b40d7207d9549e",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=39.90&longitude=116.41&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/4.71_-74.07",
+      "n_bytes": 145862,
+      "relpath": "weather_humidity/2026-12-12/4.71_-74.07.json",
+      "retrieved_at": "2026-12-12T03:23:20Z",
+      "sha256": "8343c274fb60e4fb112150c12b361887367f359fc95235d149e5c6607254b03e",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=4.71&longitude=-74.07&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/40.71_-74.01",
+      "n_bytes": 153319,
+      "relpath": "weather_humidity/2026-12-12/40.71_-74.01.json",
+      "retrieved_at": "2026-12-12T03:27:23Z",
+      "sha256": "2a06cb02235fd91b0fafb2219ef8a519ef1d0085d7958660c91030544ea16d42",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=40.71&longitude=-74.01&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/41.88_-87.63",
+      "n_bytes": 147539,
+      "relpath": "weather_humidity/2026-12-12/41.88_-87.63.json",
+      "retrieved_at": "2026-12-12T03:28:20Z",
+      "sha256": "c5988777a9a38a293396ff54d5fde890ac0c468126465c7566a1051b460f76d1",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=41.88&longitude=-87.63&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/43.65_-79.38",
+      "n_bytes": 152393,
+      "relpath": "weather_humidity/2026-12-12/43.65_-79.38.json",
+      "retrieved_at": "2026-12-12T03:21:32Z",
+      "sha256": "b607a27ae57ad4098727c7f2f819dfee358f41ea6ff5a15467d1498e0f22c1d1",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=43.65&longitude=-79.38&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/45.50_-73.57",
+      "n_bytes": 152838,
+      "relpath": "weather_humidity/2026-12-12/45.50_-73.57.json",
+      "retrieved_at": "2026-12-12T03:22:19Z",
+      "sha256": "9e6a9d00232a036075c9d589380fa89100dbf0a949154f69cf445982cf851cbe",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=45.50&longitude=-73.57&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/49.28_-123.12",
+      "n_bytes": 151116,
+      "relpath": "weather_humidity/2026-12-12/49.28_-123.12.json",
+      "retrieved_at": "2026-12-12T03:22:19Z",
+      "sha256": "a8ebbed9eedad8e615f961b2d3ad19ed020471a5aef36ca57ab929836f38ca01",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=49.28&longitude=-123.12&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/51.05_-114.07",
+      "n_bytes": 148034,
+      "relpath": "weather_humidity/2026-12-12/51.05_-114.07.json",
+      "retrieved_at": "2026-12-12T03:22:20Z",
+      "sha256": "92dc985eb2c80e718d4e0a29453d0158528660ac1c23a93f9897835161498436",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=51.05&longitude=-114.07&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/55.03_82.92",
+      "n_bytes": 151602,
+      "relpath": "weather_humidity/2026-12-12/55.03_82.92.json",
+      "retrieved_at": "2026-12-12T03:27:21Z",
+      "sha256": "e68df9e954959f162c79880fd22379f74c9a2d2faf8c56043bf1a95195beb8d3",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=55.03&longitude=82.92&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/55.76_37.62",
+      "n_bytes": 149293,
+      "relpath": "weather_humidity/2026-12-12/55.76_37.62.json",
+      "retrieved_at": "2026-12-12T03:27:19Z",
+      "sha256": "57cb477146289e04cba39f62c1d69062e65cec63660b9705d9a29195377f7995",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=55.76&longitude=37.62&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/55.80_49.11",
+      "n_bytes": 153023,
+      "relpath": "weather_humidity/2026-12-12/55.80_49.11.json",
+      "retrieved_at": "2026-12-12T03:27:22Z",
+      "sha256": "e9de4c5d5e5f08d9ceb3d0c13d76e935b69a8e4413fc5c02b74419c29130f471",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=55.80&longitude=49.11&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/56.84_60.61",
+      "n_bytes": 148987,
+      "relpath": "weather_humidity/2026-12-12/56.84_60.61.json",
+      "retrieved_at": "2026-12-12T03:27:21Z",
+      "sha256": "bfe577c629250161fca7dcb23ecaa1531d4559cdd859736640869a8fa844fb0a",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=56.84&longitude=60.61&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/59.93_30.36",
+      "n_bytes": 152349,
+      "relpath": "weather_humidity/2026-12-12/59.93_30.36.json",
+      "retrieved_at": "2026-12-12T03:27:20Z",
+      "sha256": "1bbad2b7efa1ff14ea5d0fca5714462b1887d4f86f335c12ce12e6308fa5bf4f",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=59.93&longitude=30.36&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/6.24_-75.58",
+      "n_bytes": 148743,
+      "relpath": "weather_humidity/2026-12-12/6.24_-75.58.json",
+      "retrieved_at": "2026-12-12T03:23:21Z",
+      "sha256": "87494be1911b53bbb69cc82d6652171c2da57a6f1e49de637af6fcc842bf20a8",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=6.24&longitude=-75.58&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
+    },
+    {
+      "key": "weather_humidity/7.12_-73.12",
+      "n_bytes": 148743,
+      "relpath": "weather_humidity/2026-12-12/7.12_-73.12.json",
+      "retrieved_at": "2026-12-12T03:24:18Z",
+      "sha256": "5653f02d80f70a1ea1585d062eb5f5b9730431449e8855f68568f10be9b082fa",
+      "source_version": null,
+      "url": "https://archive-api.open-meteo.com/v1/archive?latitude=7.12&longitude=-73.12&start_date=2010-01-01&end_date=2026-12-06&daily=dew_point_2m_mean%2Csurface_pressure_mean&timezone=UTC"
     }
   ]
 }

@@ -51,6 +51,16 @@ zero_shot:
   timesfm_checkpoint: google/timesfm-2.5-200m-pytorch
   context_weeks: 512
   batch_size: 64
+# Step 6c ensembles of saved point forecasts (evaluation/ensembles.py), recomputed on every run
+# for each disease that has all members. ens_fm and ens_lgbm_fm are controls: does adding the
+# neural ODE help more than averaging the foundation models, or than adding another trained model?
+ensembles:
+  ens_fm:           { members: [chronos, timesfm] }
+  ens_lgbm_fm:      { members: [lightgbm, chronos, timesfm] }
+  ens_node_chronos: { members: [neural_ode_tuned, chronos] }
+  ens_node_timesfm: { members: [neural_ode_tuned, timesfm] }
+  ens_node_fm:      { members: [neural_ode_tuned, chronos, timesfm] }
+  ens_node_fm_inv:  { members: [neural_ode_tuned, chronos, timesfm], weights: inverse_error }
 diseases:
   covid:
     countries: [BRA, COL, PER, IND, MEX, USA, CAN, RUS, CHN]
@@ -61,8 +71,28 @@ diseases:
     context_weeks: 26
     refit_weeks: 13
     models: [naive, physics, lightgbm, lstm, patchtst, chronos, timesfm, neural_ode, pinn,
-             pinn_extrap]
+             pinn_extrap, neural_ode_variant, neural_ode_embed, neural_ode_local, neural_ode_tuned]
     ode_calendar: false      # COVID waves are not seasonal; beta sees stringency and vaccination
+    ode_inputs: [stringency_index, people_vaccinated_per_100]   # Step 5 inputs, kept explicit
+    # Step 6 variants (docs/decisions.md "Step 6"); stage A = inputs and global vs local
+    ode_variants:
+      neural_ode_seed1: { seed: 1 }           # seed spread, to judge dev differences
+      neural_ode_seed2: { seed: 2 }
+      neural_ode_variant: { inputs: [stringency_index, people_vaccinated_per_100, variant_novel_share] }
+      neural_ode_embed: { location_embedding: 4 }
+      neural_ode_local: { per_location: true }
+      # stage A seed repeats of the candidates (dev rel. MAE varies ~0.15 between seeds)
+      neural_ode_variant_s1: { inputs: [stringency_index, people_vaccinated_per_100, variant_novel_share], seed: 1 }
+      neural_ode_variant_s2: { inputs: [stringency_index, people_vaccinated_per_100, variant_novel_share], seed: 2 }
+      neural_ode_embed_s1: { location_embedding: 4, seed: 1 }
+      neural_ode_embed_s2: { location_embedding: 4, seed: 2 }
+      # stage B (on the stage A choice: embedding), each the mean of 3 seeds
+      neural_ode_b_base: { location_embedding: 4, n_seeds: 3 }
+      neural_ode_b_h64: { location_embedding: 4, n_seeds: 3, hidden: 64 }
+      neural_ode_b_ctx_short: { location_embedding: 4, n_seeds: 3, context_weeks: 13 }
+      neural_ode_b_ctx_long: { location_embedding: 4, n_seeds: 3, context_weeks: 52 }
+      # final (frozen 2026-12-12): the stage B winner on dev
+      neural_ode_tuned: { location_embedding: 4, n_seeds: 3, context_weeks: 52 }
   flu:
     countries: [BRA, COL, PER, IND, MEX, USA, CAN, RUS, CHN]
     fit_weeks: 52
@@ -71,7 +101,25 @@ diseases:
     context_weeks: 52
     refit_weeks: 26
     models: [naive, seasonal_naive, physics, lightgbm, lstm, patchtst, chronos, timesfm,
-             neural_ode, pinn, pinn_extrap]
+             neural_ode, pinn, pinn_extrap, neural_ode_humidity, neural_ode_embed, neural_ode_local,
+             neural_ode_tuned]
+    ode_inputs: [temperature_c]
+    ode_variants:
+      neural_ode_seed1: { seed: 1 }
+      neural_ode_seed2: { seed: 2 }
+      neural_ode_humidity: { inputs: [temperature_c, specific_humidity_gkg] }
+      neural_ode_embed: { location_embedding: 4 }
+      neural_ode_local: { per_location: true }
+      neural_ode_humidity_s1: { inputs: [temperature_c, specific_humidity_gkg], seed: 1 }
+      neural_ode_humidity_s2: { inputs: [temperature_c, specific_humidity_gkg], seed: 2 }
+      neural_ode_embed_s1: { location_embedding: 4, seed: 1 }
+      neural_ode_embed_s2: { location_embedding: 4, seed: 2 }
+      # stage B (on the stage A choice: + humidity), each the mean of 3 seeds
+      neural_ode_b_base: { inputs: [temperature_c, specific_humidity_gkg], n_seeds: 3 }
+      neural_ode_b_h64: { inputs: [temperature_c, specific_humidity_gkg], n_seeds: 3, hidden: 64 }
+      neural_ode_b_ctx_short: { inputs: [temperature_c, specific_humidity_gkg], n_seeds: 3, context_weeks: 26 }
+      neural_ode_b_ctx_long: { inputs: [temperature_c, specific_humidity_gkg], n_seeds: 3, context_weeks: 104 }
+      neural_ode_tuned: { inputs: [temperature_c, specific_humidity_gkg], n_seeds: 3, context_weeks: 26 }
   dengue:
     countries: [BRA, COL, PER]
     fit_weeks: 52
@@ -80,4 +128,18 @@ diseases:
     context_weeks: 52
     refit_weeks: 26
     models: [naive, seasonal_naive, physics, lightgbm, lstm, patchtst, chronos, timesfm,
-             neural_ode, pinn, pinn_extrap]
+             neural_ode, pinn, pinn_extrap, neural_ode_embed, neural_ode_local, neural_ode_tuned]
+    ode_inputs: [temperature_c, rainfall_mm]
+    ode_variants:
+      neural_ode_seed1: { seed: 1 }
+      neural_ode_seed2: { seed: 2 }
+      neural_ode_embed: { location_embedding: 4 }
+      neural_ode_local: { per_location: true }
+      neural_ode_embed_s1: { location_embedding: 4, seed: 1 }
+      neural_ode_embed_s2: { location_embedding: 4, seed: 2 }
+      # stage B (on the stage A choice: embedding), each the mean of 3 seeds
+      neural_ode_b_base: { location_embedding: 4, n_seeds: 3 }
+      neural_ode_b_h64: { location_embedding: 4, n_seeds: 3, hidden: 64 }
+      neural_ode_b_ctx_short: { location_embedding: 4, n_seeds: 3, context_weeks: 26 }
+      neural_ode_b_ctx_long: { location_embedding: 4, n_seeds: 3, context_weeks: 104 }
+      neural_ode_tuned: { location_embedding: 4, n_seeds: 3, context_weeks: 104 }

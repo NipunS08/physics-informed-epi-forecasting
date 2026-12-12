@@ -37,3 +37,6 @@ data:
 covariates:
   - { name: stringency_index,          source: owid_covid, field: stringency_index }
   - { name: people_vaccinated_per_100, source: owid_covid, field: people_vaccinated_per_hundred }
+  # Step 6: share of sequences from recently emerged clades (CoVariants), placed 6 weeks after
+  # the collection period ends (upload lag); see data/sources/covariants.py
+  - { name: variant_novel_share,       source: covariants, field: novel_share }

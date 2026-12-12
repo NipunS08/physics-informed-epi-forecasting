@@ -6,6 +6,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import requests
 
@@ -62,6 +63,11 @@ def _parser() -> argparse.ArgumentParser:
         nargs="+",
         default=None,
         help="run only these models and keep every other row of <out>/forecasts.csv.gz",
+    )
+    bt.add_argument(
+        "--dev-only",
+        action="store_true",
+        help="only origins before each disease's dev_end (Step 6 tuning; use another --out)",
     )
     return p
 
@@ -208,11 +214,14 @@ def _backtest(args: argparse.Namespace) -> int:
 
     from epiforecast.data.panel import read_observations
     from epiforecast.evaluation.backtest import FORECAST_COLUMNS, print_progress, run_backtest
-    from epiforecast.evaluation.config import MODELS, load_backtest_config
+    from epiforecast.evaluation.config import load_backtest_config
+    from epiforecast.evaluation.ensembles import with_ensembles
     from epiforecast.evaluation.report import evaluate, write_report
     from epiforecast.fitting.config import load_fitting_config
 
     cfg = load_backtest_config(args.config)
+    if args.dev_only:
+        cfg = _dev_only(cfg)
     fit_cfg = load_fitting_config(args.fit_config)
     panel_path = paths.DATA_PROCESSED / "panel.parquet"
     if not panel_path.is_file():
@@ -238,9 +247,11 @@ def _backtest(args: argparse.Namespace) -> int:
     if args.rescore:
         fc = _saved()
     else:
-        unknown = sorted(set(args.models or []) - set(MODELS))
+        chosen = [d for d in cfg.diseases if not args.diseases or d in args.diseases]
+        known = {m for d in chosen for m in cfg.known_models(d)}
+        unknown = sorted(set(args.models or []) - known)
         if unknown:
-            print(f"error: unknown models {unknown}; choose from {list(MODELS)}", file=sys.stderr)
+            print(f"error: unknown models {unknown}; choose from {sorted(known)}", file=sys.stderr)
             return EXIT_CONFIG
         fc = run_backtest(
             panel,
@@ -265,6 +276,8 @@ def _backtest(args: argparse.Namespace) -> int:
             fc = pd.concat([kept, fc], ignore_index=True).sort_values(
                 ["disease", "location", "model", "origin", "horizon"], ignore_index=True
             )
+    if cfg.ensembles:
+        fc = with_ensembles(fc, cfg.ensembles, lag_weeks=cfg.reporting_lag_weeks)
     scored = evaluate(fc, panel, cfg)
     scored.to_csv(raw_path, index=False, float_format="%.6g")
     print(f"wrote {raw_path} ({len(scored)} forecast rows)")
@@ -278,6 +291,21 @@ def _backtest(args: argparse.Namespace) -> int:
     md = write_report(scored, panel, cfg, out, header=header, figures=not args.no_figures)
     print(f"wrote {md}")
     return EXIT_OK
+
+
+def _dev_only(cfg: Any) -> Any:
+    """`cfg` with every disease's origins cut to those before its dev_end (diseases without a
+    dev_end are dropped). Training blocks start from the same first origin, so each forecast is
+    the one the full backtest makes at that origin."""
+    from datetime import timedelta
+
+    diseases = {}
+    for d, dc in cfg.diseases.items():
+        if dc.dev_end is None:
+            continue
+        end = dc.dev_end - timedelta(days=1)
+        diseases[d] = dc.model_copy(update={"origins": dc.origins.model_copy(update={"end": end})})
+    return cfg.model_copy(update={"diseases": diseases})
 
 
 def main(argv: Sequence[str] | None = None) -> int:

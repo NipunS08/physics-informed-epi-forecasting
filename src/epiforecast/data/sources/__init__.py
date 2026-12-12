@@ -154,6 +154,7 @@ def finalize_observations(
 # Import loader modules for their registration side effects.
 from epiforecast.data.sources import (  # noqa: E402
     calendar,
+    covariants,
     flunet,
     fluview,
     opendengue,
@@ -165,6 +166,7 @@ __all__ = [
     "SOURCE_REGISTRY",
     "SourceLoader",
     "calendar",
+    "covariants",
     "finalize_observations",
     "flunet",
     "fluview",
