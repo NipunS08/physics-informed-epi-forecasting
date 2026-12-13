@@ -153,18 +153,19 @@ def concat_windows(parts: Sequence[Windows]) -> Windows:
     parts = [p for p in parts if len(p)]
     if not parts:
         raise ValueError("no windows to concatenate")
-    z = [p.z for p in parts]
-    pops = [p.log_pop for p in parts]
-    locs = [p.location for p in parts]
+    z = [p.z for p in parts if p.z is not None]
+    pops = [p.log_pop for p in parts if p.log_pop is not None]
+    locs = [p.location for p in parts if p.location is not None]
+    n = len(parts)
     return Windows(
         x=np.concatenate([p.x for p in parts]),
         anchor=np.concatenate([p.anchor for p in parts]),
         y=np.concatenate([p.y for p in parts]),
         end_week=pd.DatetimeIndex(np.concatenate([p.end_week.to_numpy() for p in parts])),
         offsets=parts[0].offsets,
-        z=None if any(v is None for v in z) else np.concatenate(z),  # type: ignore[arg-type]
-        log_pop=None if any(v is None for v in pops) else np.concatenate(pops),  # type: ignore[arg-type]
-        location=None if any(v is None for v in locs) else np.concatenate(locs),  # type: ignore[arg-type]
+        z=np.concatenate(z) if len(z) == n else None,
+        log_pop=np.concatenate(pops) if len(pops) == n else None,
+        location=np.concatenate(locs) if len(locs) == n else None,
     )
 
 
