@@ -21,7 +21,7 @@ import logging
 import os
 import sys
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
@@ -100,6 +100,13 @@ class GlobalJob:
     countries: tuple[str, ...]
     # Step 7: other diseases whose (as-of) histories the model also reads: (disease, countries)
     sources: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # test-only runs: the origin the model is trained at when the block's earlier (dev) origins
+    # are skipped, so each forecast is the one the full backtest makes (None: origins[0])
+    train_at: pd.Timestamp | None = None
+
+    @property
+    def train_cutoff(self) -> pd.Timestamp:
+        return self.origins[0] if self.train_at is None else self.train_at
 
     @property
     def label(self) -> str:
@@ -120,21 +127,44 @@ def _blocks(cutoffs: list[pd.Timestamp], weeks: int) -> list[tuple[pd.Timestamp,
     return [tuple(b) for b in out]
 
 
+def _from(
+    blocks: list[tuple[pd.Timestamp, ...]], start: pd.Timestamp | None
+) -> list[tuple[tuple[pd.Timestamp, ...], pd.Timestamp | None]]:
+    """Each block cut to its origins on or after `start` (empty blocks dropped), with the
+    origin it is trained at when that differs from its first remaining origin."""
+    if start is None:
+        return [(b, None) for b in blocks]
+    out = []
+    for b in blocks:
+        kept = tuple(c for c in b if c >= start)
+        if kept:
+            out.append((kept, b[0] if kept[0] != b[0] else None))
+    return out
+
+
 def plan_jobs(
     cfg: BacktestConfig,
     diseases: Sequence[str] | None = None,
     countries: Sequence[str] | None = None,
     chunk: int = 13,
     models: Sequence[str] | None = None,
+    origins_from: Mapping[str, pd.Timestamp] | None = None,
 ) -> list[Job]:
     """Local models: one job per (disease, location, block of `chunk` consecutive origins).
     Trained models: one job per (disease, model, block of `refit_weeks`). Zero-shot models:
-    one job per (disease, model). `models` restricts which models run."""
+    one job per (disease, model). `models` restricts which models run. `origins_from`
+    (test-only runs) skips each disease's origins before the given date; trained models keep
+    the full run's retraining blocks and training origins, so every forecast made is the one
+    the full backtest makes at that origin."""
     jobs: list[Job] = []
     for d, dc in cfg.diseases.items():
         if diseases and d not in diseases:
             continue
-        cutoffs = dc.origins.cutoffs()
+        all_cutoffs = dc.origins.cutoffs()
+        start = (origins_from or {}).get(d)
+        cutoffs = [c for c in all_cutoffs if start is None or c >= start]
+        if not cutoffs:
+            continue
         cross = cfg.cross_models(d)
         if models:  # an ode_variant may be run without being listed in the disease's models
             chosen = [m for m in models if m in dc.models or m in dc.ode_variants or m in cross]
@@ -145,7 +175,7 @@ def plan_jobs(
             continue
         for m in chosen:
             if m in cross:
-                jobs.extend(_cross_jobs(cfg, d, m, cutoffs, locs))
+                jobs.extend(_cross_jobs(cfg, d, m, all_cutoffs, locs, start))
             elif m in ZERO_SHOT_MODELS:
                 jobs.append(GlobalJob(d, m, tuple(cutoffs), locs))
             elif m in TRAINED_MODELS or m in dc.ode_variants:
@@ -155,7 +185,10 @@ def plan_jobs(
                     m_locs = tuple(c for c in locs if c in v.train_countries)
                     if not m_locs:
                         continue
-                jobs.extend(GlobalJob(d, m, b, m_locs) for b in _blocks(cutoffs, dc.refit_weeks))
+                jobs.extend(
+                    GlobalJob(d, m, b, m_locs, train_at=t)
+                    for b, t in _from(_blocks(all_cutoffs, dc.refit_weeks), start)
+                )
         local = tuple(m for m in chosen if m in LOCAL_MODELS)
         if not local:
             continue
@@ -188,17 +221,19 @@ def _cross_jobs(
     model: str,
     cutoffs: list[pd.Timestamp],
     locs: tuple[str, ...],
+    start: pd.Timestamp | None = None,
 ) -> list[GlobalJob]:
     mc = cfg.cross_disease.models[model]
     if mc.kind in ("chronos", "timesfm"):
-        return [GlobalJob(disease, model, tuple(cutoffs), locs)]
+        kept = tuple(c for c in cutoffs if start is None or c >= start)
+        return [GlobalJob(disease, model, kept, locs)]
     sources = tuple(
         (d, tuple(cfg.diseases[d].countries))
         for d in train_diseases(cfg, disease, model)
         if d != disease
     )
-    blocks = _blocks(cutoffs, cfg.diseases[disease].refit_weeks)
-    return [GlobalJob(disease, model, b, locs, sources) for b in blocks]
+    blocks = _from(_blocks(cutoffs, cfg.diseases[disease].refit_weeks), start)
+    return [GlobalJob(disease, model, b, locs, sources, train_at=t) for b, t in blocks]
 
 
 def make_cross_model(
@@ -432,7 +467,7 @@ def run_global_job(
     use goes through ``as_of``). `model` overrides the configured one (tests)."""
     model = model or make_global_model(job.disease, job.model, cfg, fit_cfg)
     lag = cfg.reporting_lag_weeks
-    train_cutoff = job.origins[0]
+    train_cutoff = job.train_cutoff
     predictor = model.train(as_of(history, train_cutoff, lag), train_cutoff)
     target = history[history["disease"].astype(str) == job.disease]  # requests: target only
     by_loc = {str(k): g for k, g in target.groupby("location", observed=True, sort=False)}
@@ -483,7 +518,8 @@ def job_key(job: GlobalJob, history: pd.DataFrame, cfg: BacktestConfig) -> str:
         own = cfg.cross_disease.model_dump(mode="json", exclude={"models"})
         own["model"] = cfg.cross_disease.models[job.model].model_dump(mode="json")
     parts = {
-        "job": [job.disease, job.model, [str(o.date()) for o in job.origins], job.countries],
+        "job": [job.disease, job.model, [str(o.date()) for o in job.origins], job.countries]
+        + ([str(job.train_at.date())] if job.train_at is not None else []),
         "sources": job.sources,
         "settings": [cfg.horizons, cfg.reporting_lag_weeks, cfg.max_staleness_weeks],
         "trained": cfg.trained.model_dump(mode="json"),
@@ -539,6 +575,7 @@ def run_backtest(
     models: Sequence[str] | None = None,
     covariates: pd.DataFrame | None = None,
     job_cache: Path | None = None,
+    origins_from: Mapping[str, pd.Timestamp] | None = None,
 ) -> pd.DataFrame:
     """Point forecasts of every configured model (or only `models`) at every origin, with
     observed values. `progress`, if given, receives one line per finished job. `covariates`
@@ -546,7 +583,7 @@ def run_backtest(
     `job_cache` (Step 8): a folder where each global job's forecasts are saved as soon as it
     finishes and read back on a later run with the same job, data and settings, so a long run
     that is stopped resumes where it was."""
-    jobs = plan_jobs(cfg, diseases, countries, models=models)
+    jobs = plan_jobs(cfg, diseases, countries, models=models, origins_from=origins_from)
     if covariates is not None:
         panel = with_covariates(panel, covariates)
     # global jobs first: they are the longest, so the pool stays busy at the end; then in the

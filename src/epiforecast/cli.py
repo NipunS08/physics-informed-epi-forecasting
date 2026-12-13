@@ -70,6 +70,17 @@ def _parser() -> argparse.ArgumentParser:
         help="only origins before each disease's dev_end (Step 6 tuning; use another --out)",
     )
     bt.add_argument(
+        "--test-only",
+        action="store_true",
+        help="only origins on or after each disease's dev_end (training origins as a full run)",
+    )
+    bt.add_argument(
+        "--reporting-lag",
+        type=int,
+        default=None,
+        help="override reporting_lag_weeks: withhold this many most recent weeks at every origin",
+    )
+    bt.add_argument(
         "--ablations",
         nargs="*",
         default=None,
@@ -232,14 +243,28 @@ def _backtest(args: argparse.Namespace) -> int:
     from epiforecast.fitting.config import load_fitting_config
 
     cfg = load_backtest_config(args.config)
+    if args.reporting_lag is not None:
+        cfg = cfg.model_copy(update={"reporting_lag_weeks": args.reporting_lag})
+    if args.dev_only and args.test_only:
+        print("error: --dev-only and --test-only exclude each other", file=sys.stderr)
+        return EXIT_CONFIG
     if args.dev_only:
         cfg = _dev_only(cfg)
+    origins_from = None
+    if args.test_only:
+        from epiforecast.evaluation.periods import first_test_origin
+
+        origins_from = {d: t for d in cfg.diseases if (t := first_test_origin(cfg, d)) is not None}
     fit_cfg = load_fitting_config(args.fit_config)
     panel_path = paths.DATA_PROCESSED / "panel.parquet"
     if not panel_path.is_file():
         print(f"error: {panel_path} not found; run `make data` first", file=sys.stderr)
         return EXIT_SCHEMA
     panel = read_observations(panel_path)
+    if args.dev_only:  # no disease's weeks after its own dev_end, as inputs or as targets
+        from epiforecast.evaluation.periods import dev_panel
+
+        panel = dev_panel(panel, cfg)
     out: Path = args.out
     out.mkdir(parents=True, exist_ok=True)
     raw_path = out / "forecasts.csv.gz"
@@ -284,6 +309,7 @@ def _backtest(args: argparse.Namespace) -> int:
             models=args.models,
             covariates=_covariates(),
             job_cache=args.job_cache,
+            origins_from=origins_from,
         )
         if args.models and raw_path.is_file():
             old = _saved()
@@ -317,7 +343,8 @@ def _backtest(args: argparse.Namespace) -> int:
 def _dev_only(cfg: Any) -> Any:
     """`cfg` with every disease's origins cut to those before its dev_end (diseases without a
     dev_end are dropped). Training blocks start from the same first origin, so each forecast is
-    the one the full backtest makes at that origin."""
+    the one the full backtest makes at that origin. The run also reads only weeks that ended by
+    each disease's dev_end (``periods.dev_panel``), so boundary targets are not scored."""
     from datetime import timedelta
 
     diseases = {}

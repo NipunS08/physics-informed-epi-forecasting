@@ -14,6 +14,7 @@ from epiforecast.evaluation.backtest import ok_history
 from epiforecast.evaluation.config import BacktestConfig
 from epiforecast.evaluation.intervals import add_intervals, level_name
 from epiforecast.evaluation.metrics import common_set, location_mae, score, summarize
+from epiforecast.evaluation.periods import with_period
 from epiforecast.evaluation.phases import PHASES, label_panel
 
 OBSERVED = "#6b6b6b"
@@ -230,11 +231,11 @@ def plot_examples(
 def _period_table(common: pd.DataFrame, cfg: BacktestConfig, levels: Sequence[float]) -> str | None:
     """Markdown table of relative MAE per disease and model on the dev and test periods."""
     dev_end = {d: dc.dev_end for d, dc in cfg.diseases.items() if dc.dev_end is not None}
-    c = common[common["disease"].isin(list(dev_end))].copy()
+    c = common[common["disease"].isin(list(dev_end))]
     if c.empty:
         return None
-    ends = c["disease"].map({d: pd.Timestamp(v) for d, v in dev_end.items()})
-    c["period"] = np.where(pd.to_datetime(c["origin"]) < ends, "dev", "test")
+    c = with_period(c, cfg)
+    c = c[c["period"] != "boundary"]
     s = summarize(c, ["disease", "period"], levels)
     wide = s.pivot_table(index=["disease", "model"], columns="period", values="rel_mae")
     n = s.pivot_table(index=["disease", "model"], columns="period", values="n")
@@ -251,12 +252,8 @@ def _period_table(common: pd.DataFrame, cfg: BacktestConfig, levels: Sequence[fl
 
 
 def _with_period(common: pd.DataFrame, cfg: BacktestConfig) -> pd.DataFrame:
-    """`common` with a ``period`` column: dev (origin before dev_end) or test."""
-    ends = {d: pd.Timestamp(dc.dev_end) for d, dc in cfg.diseases.items() if dc.dev_end}
-    c = common.copy()
-    end = c["disease"].map(ends)
-    c["period"] = np.where(end.notna() & (pd.to_datetime(c["origin"]) < end), "dev", "test")
-    return c
+    """`common` with a ``period`` column: dev, test or boundary (``periods.with_period``)."""
+    return with_period(common, cfg)
 
 
 def step6_tables(common: pd.DataFrame, cfg: BacktestConfig, levels: Sequence[float]) -> str:
