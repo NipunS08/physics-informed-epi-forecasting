@@ -165,7 +165,7 @@ def annotate(ax: Any, disease: str, loc: str, obs: pd.DataFrame, cov: pd.DataFra
     season = usual_season(obs)
     weeks = pd.Series(pd.date_range(obs["week_start"].min(), obs["week_start"].max(), freq="7D"))
     mask = weeks.dt.isocalendar().week.astype(int).isin(season).to_numpy()
-    _shade_weeks(ax, weeks, mask, "#d9f0d3", "usual season (top third of weeks)")
+    _shade_weeks(ax, weeks, mask, "#c7e9c0", "usual season (top third of weeks)")
 
 
 def panel_plot(
@@ -198,8 +198,13 @@ def panel_plot(
         color = "#c51b7d" if j == 0 else "#4d9221"
         ax.fill_between(q.index, q["min"], q["max"], color=color, alpha=0.2, lw=0)
         ax.plot(
-            q.index, q["median"], color=color, lw=1.2, label=f"beta {ch} (median, range over seeds)"
+            q.index, q["median"], color=color, lw=1.2, label=f"{ch} (median and range over seeds)"
         )
+    import matplotlib.dates as mdates
+
+    locator = mdates.AutoDateLocator(maxticks=8)
+    ax.xaxis.set_major_locator(locator)
+    ax.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
     ax.set_zorder(ax2.get_zorder() + 1)
     ax.patch.set_visible(False)
     ax.set_title(f"{disease}, {loc}", fontsize=8, loc="left")
