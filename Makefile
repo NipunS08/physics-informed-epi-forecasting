@@ -1,4 +1,4 @@
-.PHONY: install install-all install-baselines lint test test-network data data-offline coverage fit backtest baselines physics-informed step6-dev step6 beta-figure step7-dev step7 step7-results
+.PHONY: install install-all install-baselines lint test test-network data data-offline coverage fit backtest baselines physics-informed step6-dev step6 beta-figure step7-dev step7 step7-results step8 step8-beta step8-results
 install:      ; uv sync --extra dev
 install-all:  ; uv sync --extra dev --extra torch
 install-baselines: ; uv sync --extra dev --extra torch --extra baselines
@@ -37,3 +37,9 @@ STEP7_DEV_FEW = xd_cv8_zero xd_cv8_t30 xd_cv8_t100 xd_cv8_t300 xd_cv8_scratch
 step7-dev:    ; uv run epiforecast backtest --workers 8 --dev-only --no-figures --out reports/step7_dev --models $(STEP7) $(EXTRA)
 step7:        ; uv run epiforecast backtest --workers 8 --no-figures --out reports/step7 --models $(STEP7) && uv run epiforecast backtest --workers 8 --no-figures --out reports/step7 --diseases dengue --models $(STEP7_FEW) && $(MAKE) step7-results
 step7-results: ; uv run python -m epiforecast.evaluation.step7
+# Step 8 ablations: every ablation's single-seed models into reports/step8 (own common sets).
+# Each trained job is saved to data/cache/step8_jobs as it finishes, so rerunning `make step8`
+# after a stop or a sleep resumes (delete the cache after changing model code).
+step8:        ; caffeinate -i uv run epiforecast backtest --workers 8 --no-figures --out reports/step8 --job-cache data/cache/step8_jobs --models naive --ablations && $(MAKE) step8-results
+step8-beta:   ; caffeinate -i uv run python -m epiforecast.physics_informed.step8_beta --workers 8
+step8-results: ; uv run python -m epiforecast.evaluation.step8

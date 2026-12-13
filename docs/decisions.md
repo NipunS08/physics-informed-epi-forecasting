@@ -622,3 +622,75 @@ section of `configs/backtest.yaml` (models named `xd_*`), `GlobalJob.sources` in
   on a disease other than the target keeps "few-shot dengue" free of dengue-tuned settings. A
   likely reason fine-tuning hurts: 8 weeks give ~4 windows per country, all from one stretch of
   the curve, so the update fits the latest trend rather than the disease.
+
+# Step 8 (ablations) decisions
+
+Scope from the plan's week 12: *physics loss on/off, with/without inputs, number of countries,
+5 seeds, plots of the learned β(t)*; agreed additions: weather tested per disease, ensemble vs each
+model alone from existing forecasts, few-shot fine-tuning reported as a finding (not fixed).
+Code: the `ablation` section of `configs/backtest.yaml`, `kind` and `train_countries` on neural ODE
+variants, the job cache in `evaluation/backtest.py`, tables in `evaluation/step8.py`, figures in
+`physics_informed/step8_beta.py`. Runs write to `reports/step8` (own common sets).
+
+## 2026-12-12 · Every ablation is one change to the frozen Step 6 model, as configuration
+- **Done:** the reference (`full`) is each disease's `neural_ode_tuned` (COVID: country vector +
+  52-week window; flu: humidity + 26 weeks; dengue: country vector + 104 weeks) trained from one
+  seed. Each ablation changes one part and is expanded into single-seed variants
+  `neural_ode_ab_<name>_s<k>`. Nothing is tuned in Step 8: each comparison is decided by the test
+  period once, with the settings frozen in Step 6 on the dev period.
+- **Why:** an ablation has to remove a part from the model that is actually reported, not from a
+  re-tuned one, or the comparison mixes the part with the tuning. Configuration keeps every
+  variant visible in one place and runnable through the same backtest.
+
+## 2026-12-12 · "Physics off" is the same network without the ODE
+- **Done:** the neural ODE has no physics loss term: the physics is the structure (β(t) from a
+  network, then the disease's compartment ODE turns β into cases). So physics off (`kind:
+  direct`) keeps the encoder (GRU, static inputs, country vector), the inputs, the loss and the
+  training, and replaces β(t) + ODE with a two-layer head that outputs the 1–4 week log changes,
+  initialized at "no change" like the ODE's flat start (as Step 7's control). The PINN's
+  physics-loss weight is not ablated: the PINN is the reference model and far behind (Step 5).
+- **Why:** the plan's "physics loss on/off" assumes a PINN-style loss; for the main model the
+  equivalent question is whether forcing forecasts through the ODE helps.
+
+## 2026-12-12 · Inputs, per disease; number of countries scored on BRA, COL, PER
+- **Done:** `noinputs` removes every input except the case history (COVID: stringency and
+  vaccination; flu and dengue: weather and time of year). `weather` swaps weather per disease:
+  added to COVID (temperature, humidity), removed from flu (temperature, humidity) and dengue
+  (temperature, rainfall) while the time of year stays. Minor (3 seeds): time of year off (flu,
+  dengue), stringency off and vaccination off (COVID), country vector off (COVID, dengue).
+  Country count: `c1` (each of BRA, COL, PER trained alone), `c3` (trained on those three; COVID
+  and flu), `full` (all nine; for dengue the three are all its countries), all scored on the cells
+  of BRA, COL and PER.
+- **Why:** Step 6 found humidity helps flu while Step 7 found weather hurt every disease in a
+  shared model, so weather needs a per-disease answer. The three countries are the ones every
+  disease has, so the curve 1 → 3 → all is comparable across diseases.
+
+## 2026-12-12 · Seeds and intervals
+- **Done:** 5 seeds (0–4) for the main ablations (full, physics, inputs, weather), 3 (0–2) for the
+  minor ones, each compared with the full model of the same seeds on the same cells. Reported:
+  every seed's test relative MAE; the ratio of seed-averaged relative MAEs (each cell's error
+  averaged over seeds, i.e. the expected error of one randomly seeded net) with a 95%
+  moving-block bootstrap interval over origins (Step 7's); and how many seeds are worse than
+  their full twin.
+- **Why:** Step 6 measured seed spread of ~0.15 in COVID dev relative MAE, as large as many
+  effects; the interval covers the period sampled, the seed counts cover the training noise.
+
+## 2026-12-12 · Ensemble ablation from saved forecasts; resumable runs
+- **Done:** ensemble vs each member uses the Step 6 forecasts in `reports/backtest` (not retrained).
+  One new comparison asks whether the ensemble's gain needs the physics: the 5-seed full model and
+  the 5-seed no-physics model, each averaged (log scale over seeds) and then combined with
+  Chronos and TimesFM with equal weights. Every trained job is saved in `data/cache/step8_jobs`
+  under a hash of the job, its data and its settings as soon as it finishes; `make step8` skips
+  saved jobs, so a stopped or slept run resumes.
+- **Why:** Step 7 lost hours to the Mac sleeping and a run that could not resume.
+
+## 2026-12-12 · β(t) figures from the full model, 5 seeds
+- **Done:** the full model is trained at each disease's last training origin from 5 seeds; for
+  every country and week, β in the middle of the last visible week of that week's window is
+  plotted (median and range over seeds) with weekly cases. Annotations come from the model's own
+  data: COVID weeks with stringency ≥ 60 shaded, the first weeks with 1 and 50 per 100 people
+  vaccinated marked; flu and dengue the country's usual season shaded (weeks of the year in the
+  top third of average log incidence before the training origin).
+- **Why:** the paper's interpretability claim is that β(t) tracks known drivers; the seed range
+  shows which features are learned rather than noise. The figure is in-sample (the weights saw
+  the history up to the training origin), stated in the caption.

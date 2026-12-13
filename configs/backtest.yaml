@@ -190,3 +190,36 @@ cross_disease:
     xd_few26_tune:    { train: others, diseases: [dengue], few_shot: { history_weeks: 26, finetune_steps: 30 } }
     xd_few26_scratch: { train: self, diseases: [dengue], few_shot: { history_weeks: 26 } }
     xd_few26_chronos: { kind: chronos, diseases: [dengue], few_shot: { history_weeks: 26 } }
+# Step 8 ablations of the Step 6 model (docs/decisions.md "Step 8"). Each ablation changes the
+# disease's neural_ode_tuned in the fields below and is expanded into single-seed variants
+# neural_ode_ab_<name>_s<k>, k = 0..seeds-1 (5 seeds for the main comparisons, 3 for the minor
+# ones). `full` (no change) is the reference. Every variant goes through the same backtest
+# (make step8, into reports/step8; resumable through a job cache). Settings are not tuned
+# here: every ablation removes or swaps one part of the frozen Step 6 model.
+ablation:
+  base: neural_ode_tuned
+  seeds: { main: 5, minor: 3 }
+  variants:
+    full: { seeds: main }
+    # physics off: the same encoder, inputs and training; a plain head outputs the log changes
+    direct: { seeds: main, set: { kind: direct } }
+    # every input off but the case history (COVID: stringency and vaccination; flu and dengue:
+    # weather and the time of year)
+    noinputs: { seeds: main, set: { inputs: [], calendar: false } }
+    # weather swapped, per disease: added for COVID (temperature, humidity), removed for flu
+    # (temperature, humidity) and dengue (temperature, rainfall); the time of year stays
+    weather:
+      seeds: main
+      per_disease:
+        covid: { inputs: [stringency_index, people_vaccinated_per_100, temperature_c, specific_humidity_gkg] }
+        flu: { inputs: [] }
+        dengue: { inputs: [] }
+    # minor (3 seeds)
+    nocal: { seeds: minor, diseases: [flu, dengue], set: { calendar: false } }
+    nostringency: { seeds: minor, diseases: [covid], set: { inputs: [people_vaccinated_per_100] } }
+    novax: { seeds: minor, diseases: [covid], set: { inputs: [stringency_index] } }
+    noembed: { seeds: minor, diseases: [covid, dengue], set: { location_embedding: 0 } }
+    # number of training countries, scored on BRA, COL and PER only: 1 (each country alone),
+    # 3 (those three), all (full; for dengue 3 = all)
+    c3: { seeds: minor, diseases: [covid, flu], set: { train_countries: [BRA, COL, PER] } }
+    c1: { seeds: minor, set: { per_location: true, train_countries: [BRA, COL, PER] } }

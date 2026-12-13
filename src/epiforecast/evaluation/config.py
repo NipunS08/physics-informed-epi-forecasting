@@ -25,6 +25,8 @@ VARIANT_PREFIX = "neural_ode_"
 ENSEMBLE_PREFIX = "ens_"
 # Step 7: cross-disease models (``cross_disease.models``) are named xd_<x>
 CROSS_PREFIX = "xd_"
+# Step 8: ablation variants (``ablation``), expanded into each disease's ode_variants
+ABLATION_PREFIX = "neural_ode_ab_"
 
 
 class OriginGrid(_Strict):
@@ -153,6 +155,11 @@ class ODEVariant(_Strict):
     seed: int | None = None
     # 6d: average the predicted log changes of nets trained from seeds seed, seed+1, ...
     n_seeds: int = Field(default=1, ge=1)
+    # Step 8: ``direct`` is the no-physics control: the same encoder and training, with a
+    # two-layer head that outputs the log changes instead of beta(t) and the ODE
+    kind: Literal["ode", "direct"] = "ode"
+    # Step 8: train on (and forecast) only these countries (None = all the disease's countries)
+    train_countries: list[str] | None = None
 
     def training(self, base: NeuralODEConfig) -> NeuralODEConfig:
         update = {
@@ -203,6 +210,35 @@ class CrossDiseaseModel(_Strict):
         if self.kind in ("chronos", "timesfm") and self.few_shot is None:
             raise ValueError(f"kind {self.kind} is only a few-shot reference (set few_shot)")
         return self
+
+
+class AblationVariant(_Strict):
+    """Step 8: one ablation, as a change to the base variant (`set`, the same for every
+    disease) plus per-disease changes (`per_disease`, applied after `set`). `seeds`: ``main``
+    or ``minor`` (how many seeds, from ``AblationConfig.seeds``). `diseases`: where it runs
+    (None = every disease)."""
+
+    seeds: Literal["main", "minor"] = "main"
+    diseases: list[str] | None = None
+    set: dict[str, Any] = Field(default_factory=dict)
+    per_disease: dict[str, dict[str, Any]] = Field(default_factory=dict)
+
+
+class AblationConfig(_Strict):
+    """Step 8 ablations of the Step 6 model. Every ablation is expanded, for each disease it
+    runs for, into single-seed neural ODE variants named ``neural_ode_ab_<name>_s<k>``
+    (k = 0..seeds-1): the disease's `base` variant with ``n_seeds: 1``, ``seed: k`` and the
+    ablation's changes. ``full`` (no changes) is the reference every ablation is compared with."""
+
+    base: str = "neural_ode_tuned"
+    seeds: dict[Literal["main", "minor"], int] = Field(
+        default_factory=lambda: {"main": 5, "minor": 3}  # type: ignore[arg-type]
+    )
+    variants: dict[str, AblationVariant] = Field(default_factory=dict)
+
+    def names(self, variant: str) -> list[str]:
+        v = self.variants[variant]
+        return [f"{ABLATION_PREFIX}{variant}_s{k}" for k in range(self.seeds[v.seeds])]
 
 
 class CrossDiseaseConfig(_Strict):
@@ -293,6 +329,10 @@ class DiseaseBacktest(_Strict):
             raise ValueError("models must include 'naive' (the MASE / relative-error reference)")
         if len(set(self.models)) != len(self.models):
             raise ValueError(f"duplicate models {self.models}")
+        for v, vc in self.ode_variants.items():
+            extra = sorted(set(vc.train_countries or []) - set(self.countries))
+            if extra:
+                raise ValueError(f"{v}: train_countries {extra} are not in countries")
         return self
 
 
@@ -311,6 +351,41 @@ class BacktestConfig(_Strict):
     ensembles: dict[str, EnsembleConfig] = Field(default_factory=dict)
     # Step 7 cross-disease models; run them with --models (they are not in `models` lists)
     cross_disease: CrossDiseaseConfig = Field(default_factory=CrossDiseaseConfig)
+    # Step 8 ablations (expanded into ode_variants); run them with --models
+    ablation: AblationConfig = Field(default_factory=AblationConfig)
+
+    @model_validator(mode="after")
+    def _expand_ablations(self) -> BacktestConfig:
+        """Add every ablation's single-seed variants to the diseases' ode_variants."""
+        ab = self.ablation
+        for name, v in ab.variants.items():
+            unknown = sorted((set(v.diseases or []) | set(v.per_disease)) - set(self.diseases))
+            if unknown:
+                raise ValueError(f"ablation {name}: unknown diseases {unknown}")
+            for d, dc in self.diseases.items():
+                if v.diseases is not None and d not in v.diseases:
+                    continue
+                if ab.base not in dc.ode_variants:
+                    raise ValueError(f"ablation base {ab.base} is not a variant of {d}")
+                base = dc.ode_variants[ab.base].model_dump()
+                for k, model in enumerate(ab.names(name)):
+                    if model in dc.ode_variants:
+                        raise ValueError(f"{d}: {model} is defined twice")
+                    fields = {**base, "n_seeds": 1, "seed": k, **v.set}
+                    fields.update(v.per_disease.get(d, {}))
+                    ov = ODEVariant.model_validate(fields)
+                    extra = sorted(set(ov.train_countries or []) - set(dc.countries))
+                    if extra:
+                        raise ValueError(f"ablation {name}: {d} has no countries {extra}")
+                    dc.ode_variants[model] = ov
+        return self
+
+    def ablation_models(self, variant: str, disease: str) -> list[str]:
+        """The single-seed models of ablation `variant` that run for `disease`."""
+        v = self.ablation.variants[variant]
+        if v.diseases is not None and disease not in v.diseases:
+            return []
+        return self.ablation.names(variant)
 
     @model_validator(mode="after")
     def _check_ensembles(self) -> BacktestConfig:

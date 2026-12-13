@@ -69,6 +69,18 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="only origins before each disease's dev_end (Step 6 tuning; use another --out)",
     )
+    bt.add_argument(
+        "--ablations",
+        nargs="*",
+        default=None,
+        help="add the models of these Step 8 ablations (none listed = every ablation) to --models",
+    )
+    bt.add_argument(
+        "--job-cache",
+        type=Path,
+        default=None,
+        help="save each trained model's forecasts here as it finishes; a rerun resumes from them",
+    )
     return p
 
 
@@ -244,6 +256,14 @@ def _backtest(args: argparse.Namespace) -> int:
         path = paths.DATA_PROCESSED / "covariates.parquet"
         return read_covariates(path) if path.is_file() else None
 
+    if args.ablations is not None:
+        names = args.ablations or list(cfg.ablation.variants)
+        bad = sorted(set(names) - set(cfg.ablation.variants))
+        if bad:
+            print(f"error: unknown ablations {bad}", file=sys.stderr)
+            return EXIT_CONFIG
+        ab = [m for n in names for m in cfg.ablation.names(n)]
+        args.models = list(dict.fromkeys([*(args.models or []), *ab]))
     if args.rescore:
         fc = _saved()
     else:
@@ -263,6 +283,7 @@ def _backtest(args: argparse.Namespace) -> int:
             progress=print_progress,
             models=args.models,
             covariates=_covariates(),
+            job_cache=args.job_cache,
         )
         if args.models and raw_path.is_file():
             old = _saved()

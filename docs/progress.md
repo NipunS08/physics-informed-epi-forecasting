@@ -464,3 +464,94 @@ weekly growth rate and let each disease's ODE convert it to its own β via its g
 
 Run cost: dev runs 57 + 20 min of compute; full run 4.7 h on 8 workers (LODO and joint models
 train on up to ~7,000 windows of two or three diseases; 3 seeds each).
+
+# Step 8 progress (ablations)
+
+Scope from the plan (week 12): physics on/off, inputs on/off, number of countries, 5 seeds,
+plots of the learned β(t); agreed additions: weather per disease, ensemble vs each model alone
+from existing forecasts. Choices in `docs/decisions.md` ("Step 8"); full tables in
+`reports/step8/RESULTS.md` (`make step8-results`), per-ablation numbers in
+`reports/step8/ablation_summary.csv`.
+
+- [x] Ablations as configuration: each one change to the frozen Step 6 model (`neural_ode_tuned`),
+  expanded into single-seed variants; no-physics head (`kind: direct`); training-country subsets
+- [x] 5 seeds for physics, inputs and weather; 3 for time of year, stringency, vaccination,
+  country vector, 1 and 3 training countries; ratios with block-bootstrap intervals and
+  seed-by-seed counts
+- [x] Ensemble vs each model alone from the Step 6 forecasts, plus the ensemble with physics off
+- [x] β(t) for every country and disease, 5 seeds, annotated with lockdowns (stringency ≥ 60),
+  vaccination (1 and 50 per 100) and the usual season (`make step8-beta`)
+- [x] Resumable runs: each trained job saved as it finishes (`data/cache/step8_jobs`)
+- [x] Test period scored once; nothing tuned in Step 8; 10 new tests (`tests/unit/test_step8.py`)
+
+## What the ablations show (2026-12-13 snapshot)
+
+Test period, relative MAE vs naive. Ratio = ablation / full model (> 1: the part helps), 95%
+block-bootstrap interval, and in how many seeds the ablation is worse than the full model trained
+from the same seed:
+
+| ablation | COVID | flu | dengue |
+|---|---|---|---|
+| full model, single seeds (mean, range) | 0.80 (0.75–0.85) | 0.82 (0.79–0.86) | 0.73 (0.70–0.75) |
+| **physics off** (same network, no ODE) | 1.02 [0.98, 1.05], 3/5 | 1.01 [0.99, 1.04], 4/5 | 1.00 [0.98, 1.03], 4/5 |
+| all inputs off (case history only) | 0.95 [0.88, 1.04], 1/5 | **1.08 [1.01, 1.15], 5/5** | 0.98 [0.91, 1.07], 2/5 |
+| weather swapped (COVID +, flu and dengue −) | 0.99 [0.94, 1.11], 2/5 | **1.10 [1.05, 1.16], 5/5** | 0.99 [0.92, 1.06], 3/5 |
+| time of year off | – | 0.98 [0.96, 1.00], 1/3 | 1.00 [0.97, 1.03], 1/3 |
+| stringency off | **1.12 [1.03, 1.18], 3/3** | – | – |
+| vaccination off | 0.99 [0.92, 1.06], 2/3 | – | – |
+| country vector off | 1.05 [0.93, 1.12], 2/3 | – | 1.00 [0.97, 1.04], 1/3 |
+| trained on 3 countries (scored on BRA, COL, PER) | 1.36 [0.82, 1.70], 3/3 | 1.02 [0.99, 1.06], 3/3 | (3 = all) |
+| trained on 1 country (each alone) | **1.28 [1.01, 1.63], 3/3** | 1.03 [0.98, 1.09], 3/3 | 1.03 [0.97, 1.09], 3/3 |
+
+Ensembles (Step 6 forecasts, test period):
+
+| comparison | COVID | flu | dengue |
+|---|---|---|---|
+| NODE + Chronos + TimesFM / Chronos + TimesFM | 0.98 [0.95, 1.00] | 0.98 [0.95, 1.01] | 0.96 [0.94, 0.99] |
+| same ensemble with physics off / on (5-seed models) | 1.01 [0.99, 1.02] | 1.00 [0.99, 1.01] | 1.00 [0.99, 1.01] |
+| tuned NODE alone / NODE + FM ensemble | 1.02 [0.95, 1.16] | 1.10 [1.04, 1.17] | 1.03 [0.97, 1.12] |
+
+1. **The physics does not make the forecasts more accurate.** With the ODE switched off and
+   everything else kept, error changes by 0–2% (ratios 1.02, 1.01, 1.00), every interval includes
+   no change, and the ODE wins in only 3–4 of 5 seeds. The same holds by wave phase and horizon
+   (`RESULTS.md`). Together with Step 7 (the ODE transfers *worse* to an unseen disease), the
+   honest claim is that the physics costs no accuracy and buys interpretability (β(t), below),
+   not accuracy.
+2. **Weather is what makes the flu model work, and only for flu.** Removing temperature and
+   humidity from flu costs 10% (1.10 [1.05, 1.16], worse in 5 of 5 seeds), the clearest effect in
+   Step 8. Removing weather from dengue changes nothing (0.99), and adding it to COVID changes
+   nothing (0.99). This reconciles Steps 6 and 7: weather helps a model of flu, not a shared model
+   of all three diseases.
+3. **For COVID the lockdown input matters, but the input set as a whole does not.** Removing
+   stringency costs 12% (1.12 [1.03, 1.18], 3 of 3 seeds); removing vaccination changes nothing;
+   removing both is, if anything, better (0.95, interval includes 1). So vaccination on its own
+   hurts, and stringency is useful only to undo that. The time of year does not help flu or dengue
+   on top of weather (0.98, 1.00).
+4. **Training on many countries is what makes COVID work.** Scored on Brazil, Colombia and Peru,
+   the COVID model trained on all nine countries has error 0.83; trained on each country alone,
+   1.05 (ratio 1.28 [1.01, 1.63], 3 of 3 seeds), and on the three together 1.13 (1.36, wide
+   interval). Flu and dengue lose 2–3% with fewer countries (3 of 3 seeds each, intervals include
+   no change): they have 10–15 years of history per country, COVID about three.
+5. **The ensemble gain does not need the physics.** Adding the neural ODE to Chronos + TimesFM
+   lowers error by 2–4% in each disease (dengue's interval excludes no change), but the no-physics
+   network gives exactly the same gain (ratios 1.00–1.01). What helps the ensemble is a model
+   trained on these countries, not the ODE inside it.
+6. **Seeds matter as much as most parts.** One seed of the full COVID model ranges from 0.75 to
+   0.85; averaging three seeds (the Step 6 model, 0.76) is worth about as much as the largest
+   input effect. Every ablation is therefore read on the seed counts as well as the interval.
+7. **The learned β(t) is stable across seeds and tracks known events** (`figures/beta_*.png`,
+   `figures/beta_key.png`; median seed spread 12–15% of β). COVID: β peaks in every one of the
+   nine countries within four weeks of New Year 2022 (Omicron; China in February), and China's β
+   jumps when zero-COVID ended (December 2022). β is *not* simply lower in strict-lockdown weeks:
+   its correlation with stringency in 2020–21 is positive in six countries (0.26–0.54), as
+   expected when governments tighten measures in response to rising transmission, so the figure
+   cannot be read as a lockdown effect. Flu: in the four northern countries β rises every autumn
+   and peaks a median of 5–8 weeks before the case peak, the timing an SIR model needs to produce
+   a wave; in the tropical countries with sparse counts β is noisy. Dengue: β peaks at the start
+   of each season; the human-to-mosquito β (`beta_vh`) swings more sharply than the
+   mosquito-to-human β (`beta_hv`).
+8. **Cross-disease check** (not rerun, from Step 7): physics off transfers better to an unseen
+   disease (flu 0.97 vs 1.72), so the physics ablation points the same way in both settings.
+
+Run cost: one seed of the full model for all three diseases 17 min; whole Step 8 run 5.0 h on
+8 workers (2,316 jobs), β figures 7 min; `make step8-results` about 2 min.
