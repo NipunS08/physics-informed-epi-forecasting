@@ -94,6 +94,8 @@ class GlobalJob:
     model: str
     origins: tuple[pd.Timestamp, ...]
     countries: tuple[str, ...]
+    # Step 7: other diseases whose (as-of) histories the model also reads: (disease, countries)
+    sources: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
     @property
     def label(self) -> str:
@@ -129,15 +131,18 @@ def plan_jobs(
         if diseases and d not in diseases:
             continue
         cutoffs = dc.origins.cutoffs()
+        cross = cfg.cross_models(d)
         if models:  # an ode_variant may be run without being listed in the disease's models
-            chosen = [m for m in models if m in dc.models or m in dc.ode_variants]
+            chosen = [m for m in models if m in dc.models or m in dc.ode_variants or m in cross]
         else:
             chosen = list(dc.models)
         locs = tuple(c for c in dc.countries if not countries or c in countries)
         if not locs:
             continue
         for m in chosen:
-            if m in ZERO_SHOT_MODELS:
+            if m in cross:
+                jobs.extend(_cross_jobs(cfg, d, m, cutoffs, locs))
+            elif m in ZERO_SHOT_MODELS:
                 jobs.append(GlobalJob(d, m, tuple(cutoffs), locs))
             elif m in TRAINED_MODELS or m in dc.ode_variants:
                 jobs.extend(GlobalJob(d, m, b, locs) for b in _blocks(cutoffs, dc.refit_weeks))
@@ -155,6 +160,77 @@ def plan_jobs(
                     )
                 )
     return jobs
+
+
+def train_diseases(cfg: BacktestConfig, disease: str, model: str) -> tuple[str, ...]:
+    """Diseases whose windows train the Step 7 `model` for target `disease` (config order)."""
+    mc = cfg.cross_disease.models[model]
+    if mc.kind in ("chronos", "timesfm"):
+        return ()
+    if mc.train == "self":
+        return (disease,)
+    return tuple(d for d in cfg.diseases if mc.train == "all" or d != disease)
+
+
+def _cross_jobs(
+    cfg: BacktestConfig,
+    disease: str,
+    model: str,
+    cutoffs: list[pd.Timestamp],
+    locs: tuple[str, ...],
+) -> list[GlobalJob]:
+    mc = cfg.cross_disease.models[model]
+    if mc.kind in ("chronos", "timesfm"):
+        return [GlobalJob(disease, model, tuple(cutoffs), locs)]
+    sources = tuple(
+        (d, tuple(cfg.diseases[d].countries))
+        for d in train_diseases(cfg, disease, model)
+        if d != disease
+    )
+    blocks = _blocks(cutoffs, cfg.diseases[disease].refit_weeks)
+    return [GlobalJob(disease, model, b, locs, sources) for b in blocks]
+
+
+def make_cross_model(
+    disease: str, model: str, cfg: BacktestConfig, fit_cfg: FittingConfig | None = None
+) -> GlobalModel:
+    """A Step 7 model (physics_informed/cross_disease.py) for target `disease`."""
+    from epiforecast.physics_informed.cross_disease import CrossDiseaseODE, TruncatedZeroShot
+    from epiforecast.physics_informed.spec import ode_spec
+
+    xd = cfg.cross_disease
+    mc = xd.models[model]
+    lag, stale = cfg.reporting_lag_weeks, cfg.max_staleness_weeks
+    if mc.kind in ("chronos", "timesfm"):
+        assert mc.few_shot is not None
+        inner = ZeroShot(mc.kind, cfg.zero_shot, lag, stale)
+        return TruncatedZeroShot(inner, mc.few_shot.history_weeks, lag)
+    specs = {}
+    for d in cfg.diseases:
+        fc = fit_cfg.diseases.get(d) if fit_cfg is not None else None
+        specs[d] = ode_spec(load_disease_config(d), fc.initial_state if fc else None)
+    trained = cfg.trained.model_copy(
+        update={"seed": cfg.trained.seed if mc.seed is None else mc.seed}
+    )
+    return CrossDiseaseODE(
+        mc.context_weeks or xd.context_weeks,
+        cfg.horizons,
+        trained,
+        lag,
+        stale,
+        target=disease,
+        train_on=train_diseases(cfg, disease, model),
+        specs=specs,
+        kind=mc.kind,
+        inputs=tuple(xd.inputs if mc.inputs is None else mc.inputs),
+        use_calendar=xd.calendar if mc.calendar is None else mc.calendar,
+        location_embedding=mc.location_embedding,
+        disease_embedding=mc.disease_embedding,
+        n_seeds=mc.n_seeds or xd.n_seeds,
+        max_log_multiplier=xd.max_log_multiplier,
+        few_shot=mc.few_shot,
+        cache_dir=xd.cache_dir,
+    )
 
 
 def ode_inputs_of(disease: str, cfg: BacktestConfig, variant: str | None = None) -> tuple[str, ...]:
@@ -177,6 +253,8 @@ def make_global_model(
 ) -> GlobalModel:
     dc = cfg.diseases[disease]
     lag, stale = cfg.reporting_lag_weeks, cfg.max_staleness_weeks
+    if model in cfg.cross_disease.models:
+        return make_cross_model(disease, model, cfg, fit_cfg)
     if model in ZERO_SHOT_MODELS:
         return ZeroShot(model, cfg.zero_shot, lag, stale)
     if model == "neural_ode" or model in dc.ode_variants:
@@ -345,7 +423,8 @@ def run_global_job(
     lag = cfg.reporting_lag_weeks
     train_cutoff = job.origins[0]
     predictor = model.train(as_of(history, train_cutoff, lag), train_cutoff)
-    by_loc = {str(k): g for k, g in history.groupby("location", observed=True, sort=False)}
+    target = history[history["disease"].astype(str) == job.disease]  # requests: target only
+    by_loc = {str(k): g for k, g in target.groupby("location", observed=True, sort=False)}
     empty = history.iloc[0:0]
     requests = []
     keys = []
@@ -428,8 +507,12 @@ def run_backtest(
 
     def _history(j: Job) -> pd.DataFrame:
         if isinstance(j, GlobalJob):
-            g = by_disease.get(j.disease, empty)
-            return g[g["location"].astype(str).isin(j.countries)]
+            parts = [(j.disease, j.countries), *j.sources]
+            frames = []
+            for d, locs in parts:
+                g = by_disease.get(d, empty)
+                frames.append(g[g["location"].astype(str).isin(locs)])
+            return frames[0] if len(frames) == 1 else pd.concat(frames)
         return slices.get((j.disease, j.location), empty)
 
     tasks = [(j, _history(j), cfg, fit_cfg) for j in jobs]

@@ -23,6 +23,8 @@ MODELS: tuple[str, ...] = LOCAL_MODELS + TRAINED_MODELS + ZERO_SHOT_MODELS
 # ensembles (``ensembles``) are combinations of saved forecasts, named ens_<x>.
 VARIANT_PREFIX = "neural_ode_"
 ENSEMBLE_PREFIX = "ens_"
+# Step 7: cross-disease models (``cross_disease.models``) are named xd_<x>
+CROSS_PREFIX = "xd_"
 
 
 class OriginGrid(_Strict):
@@ -161,6 +163,70 @@ class ODEVariant(_Strict):
         return base.model_copy(update=update)
 
 
+class FewShotConfig(_Strict):
+    """Step 7: the target disease's history is cut to its last `history_weeks` weeks before
+    every origin, for training and for the forecast context ("the disease has only been
+    recorded for this long"). A cross-disease model then adapts at every origin: ``train:
+    others`` fine-tunes the model pretrained on the other diseases for `finetune_steps` steps
+    (0 = use it as it is), ``train: self`` trains from scratch on the short history only."""
+
+    history_weeks: int = Field(ge=4)
+    finetune_steps: int = Field(default=100, ge=0)
+    finetune_lr: float = Field(default=3e-4, gt=0)
+    min_windows: int = Field(default=4, ge=1)  # fewer -> no fine-tuning (others) / no forecast
+
+
+class CrossDiseaseModel(_Strict):
+    """Step 7: one cross-disease neural ODE (or a control). `train`: which diseases' as-of
+    histories it learns from: ``self`` (the target only), ``others`` (every other disease;
+    the target is never seen), ``all``. `kind`: ``ode`` (the shared physics model), ``direct``
+    (same encoder, a plain head instead of the ODE: the no-physics control), or ``chronos`` /
+    ``timesfm`` (zero-shot foundation model, used with `few_shot` as the short-history
+    reference). None fields take the ``cross_disease`` defaults."""
+
+    kind: Literal["ode", "direct", "chronos", "timesfm"] = "ode"
+    train: Literal["self", "others", "all"] = "self"
+    diseases: list[str] | None = None  # target diseases it runs for (None = every disease)
+    inputs: list[str] | None = None
+    calendar: bool | None = None
+    context_weeks: int | None = Field(default=None, ge=4)
+    location_embedding: int = Field(default=0, ge=0)
+    disease_embedding: int = Field(default=0, ge=0)
+    n_seeds: int | None = Field(default=None, ge=1)
+    seed: int | None = None
+    few_shot: FewShotConfig | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> CrossDiseaseModel:
+        if self.few_shot is not None and self.train == "all":
+            raise ValueError("few_shot needs train: self (scratch) or others (fine-tuning)")
+        if self.kind in ("chronos", "timesfm") and self.few_shot is None:
+            raise ValueError(f"kind {self.kind} is only a few-shot reference (set few_shot)")
+        return self
+
+
+class CrossDiseaseConfig(_Strict):
+    """Step 7 defaults shared by every cross-disease model. The inputs must exist for every
+    disease and mean the same thing in each (weather), so one network can read any disease."""
+
+    inputs: list[str] = Field(
+        default_factory=lambda: ["temperature_c", "specific_humidity_gkg", "rainfall_mm"]
+    )
+    calendar: bool = False
+    context_weeks: int = Field(default=52, ge=4)
+    n_seeds: int = Field(default=3, ge=1)
+    max_log_multiplier: float = Field(default=3.0, gt=0)  # |log(R / R_flat)| bound
+    cache_dir: str | None = "data/cache/step7"  # pretrained nets reused across jobs
+    models: dict[str, CrossDiseaseModel] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _check(self) -> CrossDiseaseConfig:
+        bad = [m for m in self.models if not m.startswith(CROSS_PREFIX)]
+        if bad:
+            raise ValueError(f"cross_disease models must be named {CROSS_PREFIX}<x>: {bad}")
+        return self
+
+
 class EnsembleConfig(_Strict):
     """Step 6c: a combination of the point forecasts of `members` (models of the same disease)
     on each (location, origin, horizon). ``equal``: arithmetic mean. ``inverse_error``: weights
@@ -243,6 +309,8 @@ class BacktestConfig(_Strict):
     diseases: dict[str, DiseaseBacktest] = Field(min_length=1)
     # Step 6c ensembles, computed for every disease that has all their members
     ensembles: dict[str, EnsembleConfig] = Field(default_factory=dict)
+    # Step 7 cross-disease models; run them with --models (they are not in `models` lists)
+    cross_disease: CrossDiseaseConfig = Field(default_factory=CrossDiseaseConfig)
 
     @model_validator(mode="after")
     def _check_ensembles(self) -> BacktestConfig:
@@ -252,8 +320,24 @@ class BacktestConfig(_Strict):
         return self
 
     def known_models(self, disease: str) -> tuple[str, ...]:
-        """Every model name a backtest of `disease` can run (built-in and variants)."""
-        return MODELS + tuple(self.diseases[disease].ode_variants)
+        """Every model name a backtest of `disease` can run (built-in, variants, Step 7)."""
+        return MODELS + tuple(self.diseases[disease].ode_variants) + self.cross_models(disease)
+
+    def cross_models(self, disease: str) -> tuple[str, ...]:
+        """Step 7 models that run for target `disease`."""
+        return tuple(
+            m
+            for m, mc in self.cross_disease.models.items()
+            if mc.diseases is None or disease in mc.diseases
+        )
+
+    @model_validator(mode="after")
+    def _check_cross(self) -> BacktestConfig:
+        for m, mc in self.cross_disease.models.items():
+            unknown = sorted(set(mc.diseases or []) - set(self.diseases))
+            if unknown:
+                raise ValueError(f"cross_disease model {m}: unknown diseases {unknown}")
+        return self
 
     @model_validator(mode="after")
     def _check_patches(self) -> BacktestConfig:

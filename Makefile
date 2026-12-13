@@ -1,4 +1,4 @@
-.PHONY: install install-all install-baselines lint test test-network data data-offline coverage fit backtest baselines physics-informed step6-dev step6 beta-figure
+.PHONY: install install-all install-baselines lint test test-network data data-offline coverage fit backtest baselines physics-informed step6-dev step6 beta-figure step7-dev step7 step7-results
 install:      ; uv sync --extra dev
 install-all:  ; uv sync --extra dev --extra torch
 install-baselines: ; uv sync --extra dev --extra torch --extra baselines
@@ -28,3 +28,12 @@ step6-dev:    ; uv run epiforecast backtest --workers 8 --dev-only --no-figures 
 STEP6 = neural_ode_variant neural_ode_humidity neural_ode_embed neural_ode_local neural_ode_tuned
 step6:        ; uv run epiforecast backtest --workers 8 --models $(STEP6)
 beta-figure:  ; uv run python -m epiforecast.physics_informed.beta_figure
+# Step 7: cross-disease models into their own folders (own common sets; Step 3-6 untouched).
+# Pretrained nets are cached in data/cache/step7, so the leave-one-out run comes first and the
+# few-shot models reuse its nets. `step7-results` writes reports/step7/RESULTS.md.
+STEP7 = naive xd_single xd_lodo xd_joint xd_single_direct xd_lodo_direct
+STEP7_FEW = xd_few8_zero xd_few8_tune xd_few8_scratch xd_few8_chronos xd_few26_zero xd_few26_tune xd_few26_scratch xd_few26_chronos
+STEP7_DEV_FEW = xd_cv8_zero xd_cv8_t30 xd_cv8_t100 xd_cv8_t300 xd_cv8_scratch
+step7-dev:    ; uv run epiforecast backtest --workers 8 --dev-only --no-figures --out reports/step7_dev --models $(STEP7) $(EXTRA)
+step7:        ; uv run epiforecast backtest --workers 8 --no-figures --out reports/step7 --models $(STEP7) && uv run epiforecast backtest --workers 8 --no-figures --out reports/step7 --diseases dengue --models $(STEP7_FEW) && $(MAKE) step7-results
+step7-results: ; uv run python -m epiforecast.evaluation.step7

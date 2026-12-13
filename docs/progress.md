@@ -381,3 +381,86 @@ ratio of relative MAEs:
 
 Run cost: dev tuning runs 12 + 6 + 18 min; full Step 6 run 96 min (the 3-seed tuned models are
 most of it); `--rescore` 50 s.
+
+# Step 7 progress (cross-disease transfer)
+
+Scope from the plan (weeks 10–11): leave one disease out, joint vs single-disease training,
+few-shot fine-tuning on dengue. Choices in `docs/decisions.md` ("Step 7"); full tables in
+`reports/step7/RESULTS.md` (`make step7-results`).
+
+- [x] Cross-disease neural ODE with every learned weight shared: it outputs log(R / R_flat) and
+  S/E/I/R state offsets, and each disease's own ODE turns them into cases; no-physics control
+  with the same encoder (`kind: direct`)
+- [x] Leave-one-disease-out (`xd_lodo`), single-disease (`xd_single`) and all-diseases
+  (`xd_joint`) training; every disease cut as of the training origin; equal steps per disease
+- [x] Few-shot dengue: 8 or 26 weeks of history at every origin; pretrained as is, fine-tuned,
+  from scratch, and Chronos with the same history; recipe chosen on COVID, not dengue
+- [x] Leakage tests: no week after the origin from any disease (T-EVAL-2 across diseases), the
+  left-out disease never changes the trained model, few-shot models never read older weeks
+  (17 new tests)
+- [x] Dev checks found and fixed a built-in start-up jump for dengue (truly flat start for every
+  disease) and chose case-history-only inputs over weather; test period scored once
+- [x] Full run: 4.7 h on 8 workers (`make step7`), outputs in `reports/step7` with their own
+  common sets, so Step 3–6 numbers are unchanged
+
+## What the backtest shows (2026-12-12 snapshot)
+
+Test-period relative MAE vs naive (< 1 beats naive), each comparison on its common cells:
+
+| model | COVID | flu | dengue |
+|---|---:|---:|---:|
+| trained on the disease (`xd_single`) | 1.12 | 0.79 | 0.78 |
+| **never saw the disease** (`xd_lodo`) | 1.31 | 1.72 | 1.00 |
+| trained on all three (`xd_joint`) | 0.99 | 0.79 | 0.79 |
+| no physics, trained on it (`xd_single_direct`) | 1.08 | 0.79 | 0.77 |
+| no physics, never saw it (`xd_lodo_direct`) | 1.20 | 0.97 | 0.86 |
+| Step 6 tuned neural ODE | 0.76 | 0.78 | 0.72 |
+| Chronos (zero-shot foundation model) | 0.80 | 0.72 | 0.69 |
+
+Ratios on the test period with 95% block-bootstrap intervals:
+
+| comparison | COVID | flu | dengue |
+|---|---|---|---|
+| never saw it / trained on it | 1.16 [1.03, 1.69] | 2.19 [1.88, 2.51] | 1.28 [1.17, 1.40] |
+| all diseases / one | 0.88 [0.83, 1.11] | 1.01 [0.98, 1.04] | 1.00 [0.94, 1.06] |
+| physics / no physics, never saw it | 1.09 [1.03, 1.23] | 1.78 [1.59, 1.97] | 1.16 [1.04, 1.31] |
+| physics / no physics, trained on it | 1.04 [0.99, 1.06] | 1.00 [0.98, 1.02] | 1.01 [0.99, 1.05] |
+
+Few-shot dengue (test period):
+
+| history | pretrained as is | fine-tuned (30 steps) | from scratch | Chronos, same history | full-history model |
+|---|---:|---:|---:|---:|---:|
+| 8 weeks | 1.00 | 1.01 | 1.36 | 0.91 | 0.78 |
+| 26 weeks | 1.00 | 0.95 | 1.19 | 0.95 | 0.78 |
+
+1. **A model that never saw a disease does not forecast it usefully.** Its error is 16% (COVID),
+   119% (flu) and 28% (dengue) higher than the same model trained on that disease, and it is no
+   better than naive in any disease (COVID 1.31, flu 1.72, dengue 1.00). The answer to research
+   question 2, for this model and these three diseases, is no. The COVID dev period looked
+   promising (1.02, best of all models there), but it did not hold on the test period.
+2. **The physics makes transfer worse, not better.** The same network without the ODE transfers
+   better in all three diseases (flu 0.97 vs 1.72). Likely reason: the shared output is a change
+   in R, and the same change in R means very different weekly growth for diseases with different
+   generation times (in the configs: flu ~4 days, COVID ~12 days from a 5-day latent and 7-day
+   infectious period, dengue 3–4 weeks through the mosquito). The no-physics model
+   learns weekly growth directly, which carries across diseases. When the model is trained on the
+   disease, physics and no physics are level (ratios 1.00–1.04).
+3. **Training on all three diseases does not hurt, and may help COVID.** Joint vs single: COVID
+   0.99 vs 1.12 (ratio 0.88, interval includes 1), flu and dengue level. Extra diseases act as
+   extra data for the shared parts, as more countries did in Step 6.
+4. **Few-shot: pretraining beats starting from scratch, but does not beat a foundation model.**
+   With 8 weeks of dengue, the model pretrained on COVID and flu is at naive level (1.00) and much
+   better than the same model trained only on those weeks (1.36). Fine-tuning changes nothing at 8
+   weeks and helps slightly at 26 (0.95 vs 1.00, interval includes 1), the same direction as the
+   COVID dev check at 1 week ahead. Chronos given the same short history is better at 8 weeks
+   (0.91) and level at 26 weeks.
+5. **The shared design costs accuracy on COVID.** Even trained on the disease, the shared model is
+   worse than the Step 6 tuned neural ODE for COVID (1.12 vs 0.76) and slightly for dengue (0.78
+   vs 0.72), level for flu. It gives up what made Step 6 work for COVID (country vectors,
+   stringency and vaccination inputs, the absolute level), all disease-specific by nature.
+
+Possible follow-up (not run, it would need a fresh test protocol): make the shared output the
+weekly growth rate and let each disease's ODE convert it to its own β via its generation time.
+
+Run cost: dev runs 57 + 20 min of compute; full run 4.7 h on 8 workers (LODO and joint models
+train on up to ~7,000 windows of two or three diseases; 3 seeds each).

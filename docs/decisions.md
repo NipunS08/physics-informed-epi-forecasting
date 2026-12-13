@@ -522,3 +522,103 @@ lower is better. All numbers from `reports/step6_dev/`.
 - **Why:** the rule above, applied mechanically. The differences in stage B are mostly within
   the seed spread, so the gain from tuning is expected to be small; the larger, more reliable
   changes are humidity (flu), the per-country vector and seed averaging.
+
+# Step 7 (cross-disease transfer) decisions
+
+Scope from the plan's weeks 10–11: *leave one disease out, joint vs single-disease training,
+few-shot fine-tuning on dengue*; research question 2: can a model trained on some diseases
+forecast one it has never seen? Code: `physics_informed/cross_disease.py`, the `cross_disease`
+section of `configs/backtest.yaml` (models named `xd_*`), `GlobalJob.sources` in
+`evaluation/backtest.py`, tables in `evaluation/step7.py`. Runs write to `reports/step7` and
+`reports/step7_dev` (own common sets), so every Step 3–6 number is unchanged.
+
+## 2026-12-12 · One network for every disease: outputs that mean the same thing everywhere
+- **Done:** the Step 5/6 neural ODE has disease-specific learned layers (one state output per
+  compartment, one β output per transmission channel), so a COVID net cannot run dengue's
+  two-channel host–mosquito model. The cross-disease model keeps the encoder and replaces those
+  layers with two disease-agnostic outputs: g(t) = log(R(t) / R_flat), how much faster than
+  "flat" transmission is (each channel's β is β_flat · exp(g / n_channels), so the product of the
+  channel multipliers, which scales R for a vector-borne disease, is exp(g) for every disease;
+  |g| ≤ 3, β within the config bounds), and four offsets for the compartment roles S, E, I, R
+  (first letter of the compartment name, so dengue's Sh and Sv are both S), added to the log of
+  the disease's starting state. Every learned weight is shared; the disease enters only through
+  its own ODE from its config. `kind: direct` is the no-physics control (same encoder and
+  training, a two-layer head that outputs the log changes).
+- **Why:** this is the only way a model can be *run* on a disease it was not trained on without
+  any disease-specific parameters; g is the same quantity an epidemiologist reads off any
+  disease (growth vs decline). The direct control separates "the ODE helps transfer" from "any
+  network transfers".
+
+## 2026-12-12 · A truly flat start for every disease (found on the dev check)
+- **Done:** the starting state puts the infected compartments (roles E and I) on the zero-growth
+  eigenvector of their linearized dynamics at the prior's S and R, with the prior's total
+  infected mass; β is then set as in Step 5 (no change of weekly incidence after 4 weeks). With
+  g = 0 and no offsets, weekly incidence now stays within 3% of flat at every horizon for all
+  three diseases (test).
+- **Why:** the first COVID dev check scored the leave-one-out model at 2.94 (naive = 1). The
+  cause: dengue's Step 2 prior has no exposed or infectious hosts, so even the flat start jumped
+  +0.45 in log incidence in week 1 and only matched at week 4 (Step 5's criterion). The Step 5
+  model could cancel this with its per-compartment outputs; shared role offsets cannot (raising
+  E or I raises the mosquito compartments too), so the jump leaked into every disease.
+
+## 2026-12-12 · Training and data rules
+- **Done:** a model's training windows come from its training diseases (`train: self`, `others`
+  or `all`), each disease cut as of the training origin, with each disease's backtest countries
+  (9 for COVID and flu, BRA/COL/PER for dengue; country vectors off). Every gradient step uses a
+  batch from one disease, diseases taking turns in random order, so each gets the same number of
+  steps (flu has 5× more windows than dengue). Same loss, optimizer, step rule and 13/26-week
+  retraining blocks as Step 5; each model is the average of 3 seeds. The joint model gets a
+  learned disease vector (size 4); a disease it was not trained on would get zero.
+- **Why:** the strict as-of rule applies to other diseases too: training on 2023 flu to forecast
+  2016 dengue would use data nobody had at the time. Consequences, reported rather than avoided:
+  leave-one-out flu has no training data before dengue's series starts (2014), and leave-one-out
+  dengue before 2020 learns from flu alone (no COVID yet). Equal steps per disease keep the
+  shared model from becoming a flu model.
+
+## 2026-12-12 · Inputs: the case history only (dev choice)
+- **Done:** the first design read weather (temperature, specific humidity, rainfall: present for
+  every country and physically relevant to both respiratory and mosquito-borne transmission). The
+  absolute and per-capita levels of Step 5 were left out from the start because their units
+  differ by disease (reported cases, lab positives). On the dev periods three candidates were
+  compared, each the 3-seed model, as single-disease and leave-one-out models; rule fixed before
+  the run: keep the candidate with the lowest mean of the six dev relative MAEs.
+
+  | dev rel. MAE (common set per disease) | single COVID | LODO COVID | single flu | LODO flu | single dengue | LODO dengue | mean |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | weather, 52-week window | 1.675 | 1.842 | 0.764 | 5.652 | 1.199 | 1.302 | 2.07 |
+  | **case history only, 52 weeks** | 1.085 | 1.021 | 0.788 | 1.573 | 1.018 | 1.428 | **1.15** |
+  | weather, 26-week window | 1.809 | 1.949 | 0.782 | 5.888 | 1.202 | 1.156 | 2.13 |
+  | Step 6 tuned neural ODE (reference) | 1.222 | | 0.798 | | 1.023 | | |
+
+  Flu cells here are only the 394 late-2014 cells where leave-one-out flu exists (it needs
+  dengue data); on all 1,902 flu dev cells the single-disease models score 1.16 (weather) vs
+  0.84 (case history). Settings were therefore chosen with the held-out disease's dev period in
+  view (one global choice for all diseases, not per disease); the test period is untouched.
+- **Why:** weather made every model worse, even single-disease ones, and the leave-one-out
+  models much worse: a mapping from weather to transmission learned on seasonal diseases
+  (flu in winter, dengue in the rainy season) does not carry over, and without the disease's
+  identity the network cannot tell which mapping applies. Step 6 found humidity helps flu inside
+  the flu-only model, which kept the level inputs; this model has neither.
+
+## 2026-12-12 · Few-shot: short history at every origin; recipe chosen on COVID, not dengue
+- **Done:** "only a few weeks of data" is simulated at every dengue origin: the model sees only
+  the last 8 (or 26) weeks of dengue before the origin, for its forecast context and for any
+  training ("dengue has only been recorded this long"); other diseases keep their full as-of
+  history. At every origin, `zero` uses the model pretrained on COVID + flu as it is, `tune`
+  fine-tunes it on the windows that fit in the short history (AdamW, lr 3e-4, 0.3× the training
+  rate), `scratch` trains the same model on those windows only, and `chronos` is Chronos-3 given
+  the same short history. The recipe (fine-tuning steps 0, 30, 100 or 300) was chosen on COVID's
+  dev period with flu + dengue → COVID and 8 weeks of COVID history, so dengue played no part:
+
+  | COVID dev, 8 weeks of history | pretrained as is | 30 steps | 100 | 300 | from scratch |
+  |---|---:|---:|---:|---:|---:|
+  | rel. MAE vs naive | **1.074** | 1.150 | 1.166 | 1.208 | 1.386 |
+
+  Fine-tuning helped only at 1 week ahead (100 steps: 0.97 vs 1.10) and hurt more the further
+  ahead. The frozen dengue models are `zero` (the chosen recipe) and `tune` with 30 steps (the
+  pre-declared fine-tuning comparison the plan asks for), plus `scratch` and `chronos`.
+- **Why:** at a fixed origin the short-history cut is the honest analogue of a newly emerging
+  disease, and repeating it at every origin gives a large, stable test set. Choosing the recipe
+  on a disease other than the target keeps "few-shot dengue" free of dengue-tuned settings. A
+  likely reason fine-tuning hurts: 8 weeks give ~4 windows per country, all from one stretch of
+  the curve, so the update fits the latest trend rather than the disease.
