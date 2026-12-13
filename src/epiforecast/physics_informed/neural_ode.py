@@ -22,6 +22,10 @@ cutoff); beta over the forecast weeks depends on h, on time since the cutoff and
 Step 6 options: a learned vector per location (``location_embedding``) joins the encoder's
 static inputs, the only country-specific parameters (the beta network and the ODE stay shared);
 ``PerLocationNeuralODE`` trains one model per location instead of one for all.
+
+Step 8 ablation ``kind="direct"``: the no-physics control. The same encoder (GRU, static
+inputs, location vector) and training; h goes through a two-layer head that outputs the log
+changes directly, with no beta, no compartments and no ODE (as the Step 7 control).
 """
 
 from __future__ import annotations
@@ -102,9 +106,11 @@ def make_ode_net(
     use_calendar: bool,
     n_locations: int = 0,
     embedding: int = 0,
+    kind: str = "ode",
 ) -> Any:
     """The torch module: (N, L, F) inputs -> (N, len(offsets)) predicted log changes. With
-    `embedding` > 0 the last input column is a location index (0 = unknown, 1..n_locations)."""
+    `embedding` > 0 the last input column is a location index (0 = unknown, 1..n_locations).
+    `kind` ``direct``: a plain head instead of beta(t) and the ODE (Step 8 control)."""
     torch = _torch()
     from torchdiffeq import odeint, odeint_adjoint
 
@@ -166,6 +172,14 @@ def make_ode_net(
                 self.loc_emb = nn.Embedding(n_locations + 1, embedding, padding_idx=0)
                 with torch.no_grad():
                     self.loc_emb.weight.mul_(0.1)
+            if kind == "direct":
+                self.head = nn.Sequential(
+                    nn.Linear(hid, hid), nn.Tanh(), nn.Linear(hid, len(offsets))
+                )
+                with torch.no_grad():  # starts at "no change", like the ODE's flat start
+                    self.head[-1].weight.mul_(0.1)
+                    self.head[-1].bias.zero_()
+                return
             self.init_head = nn.Linear(hid, spec.n_compartments)
             with torch.no_grad():
                 self.init_head.weight.mul_(0.1)
@@ -174,13 +188,17 @@ def make_ode_net(
             self.dynamics = Dynamics()
             self.register_buffer("t_grid", torch.arange(0.0, horizon_days + 1.0, 7.0))
 
-        def initial(self, x: Any) -> tuple[Any, Any]:
+        def encode(self, x: Any) -> tuple[Any, Any]:
+            """(h, static inputs) for a batch of windows."""
             _, h_n = self.gru(x[..., :n_seq])
             static = x[:, -1, n_seq : n_seq + _N_STATIC]
             enc_in = [h_n[-1], static]
             if use_emb:
                 enc_in.append(self.loc_emb(x[:, -1, -1].round().long()))
-            h = self.enc(torch.cat(enc_in, dim=-1))
+            return self.enc(torch.cat(enc_in, dim=-1)), static
+
+        def initial(self, x: Any) -> tuple[Any, Any]:
+            h, static = self.encode(x)
             logits = self.init_head(h) + self.prior_logit
             parts = torch.zeros(len(x), n_states, dtype=x.dtype)
             for g in spec.groups:
@@ -192,6 +210,8 @@ def make_ode_net(
 
         def forward(self, x: Any) -> Any:
             x = x.to(torch.float64)
+            if kind == "direct":
+                return self.head(self.encode(x)[0])
             state0, _ = self.initial(x)
             kwargs: dict[str, Any] = {"method": cfg.solver}
             if cfg.solver in _FIXED_GRID:
@@ -230,6 +250,7 @@ class NeuralODEModel(_Trained):
     use_calendar: bool = True
     location_embedding: int = 0  # Step 6b: size of the per-location vector (0 = none)
     n_seeds: int = 1  # Step 6d: average the predictions of nets trained from seeds seed..+n-1
+    kind: str = "ode"  # Step 8: "direct" = the same network without the ODE (no physics)
 
     @property
     def input_covariates(self) -> tuple[str, ...] | None:
@@ -259,6 +280,7 @@ class NeuralODEModel(_Trained):
             self.use_calendar,
             n_locations=len(vocab or {}),
             embedding=self.location_embedding,
+            kind=self.kind,
         )
         net = train_net(net, x, w.y, cfg, seed, clip_grad=cfg.clip_grad)
         return net, inputs

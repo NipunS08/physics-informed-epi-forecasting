@@ -15,12 +15,16 @@ Leakage rules (Step 3, see docs/decisions.md):
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
+import os
 import sys
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -145,7 +149,13 @@ def plan_jobs(
             elif m in ZERO_SHOT_MODELS:
                 jobs.append(GlobalJob(d, m, tuple(cutoffs), locs))
             elif m in TRAINED_MODELS or m in dc.ode_variants:
-                jobs.extend(GlobalJob(d, m, b, locs) for b in _blocks(cutoffs, dc.refit_weeks))
+                m_locs = locs
+                v = dc.ode_variants.get(m)
+                if v is not None and v.train_countries is not None:  # Step 8 country subsets
+                    m_locs = tuple(c for c in locs if c in v.train_countries)
+                    if not m_locs:
+                        continue
+                jobs.extend(GlobalJob(d, m, b, m_locs) for b in _blocks(cutoffs, dc.refit_weeks))
         local = tuple(m for m in chosen if m in LOCAL_MODELS)
         if not local:
             continue
@@ -287,6 +297,7 @@ def make_global_model(
             "use_calendar": dc.ode_calendar if v.calendar is None else v.calendar,
             "location_embedding": v.location_embedding,
             "n_seeds": v.n_seeds,
+            "kind": v.kind,
         }
         ctx = v.context_weeks or dc.context_weeks
         if v.per_location:
@@ -460,11 +471,49 @@ def run_job(
     return pd.DataFrame(rows, columns=FORECAST_COLUMNS)
 
 
-def _run(args: tuple[Job, pd.DataFrame, BacktestConfig, FittingConfig]) -> pd.DataFrame:
-    job, history, cfg, fit_cfg = args
-    if isinstance(job, GlobalJob):
-        return run_global_job(job, history, cfg, fit_cfg=fit_cfg)
-    return run_job(job, history, cfg, fit_cfg)
+def job_key(job: GlobalJob, history: pd.DataFrame, cfg: BacktestConfig) -> str:
+    """Hash of everything a global job's forecasts depend on that is not code: the job, the
+    data it reads (every row, covariates included), the settings shared by trained models and
+    the model's own settings (Step 8 job cache; delete the cache after changing model code)."""
+    dc = cfg.diseases[job.disease]
+    own: Any = None
+    if job.model in dc.ode_variants:
+        own = dc.ode_variants[job.model].model_dump(mode="json")
+    elif job.model in cfg.cross_disease.models:
+        own = cfg.cross_disease.model_dump(mode="json", exclude={"models"})
+        own["model"] = cfg.cross_disease.models[job.model].model_dump(mode="json")
+    parts = {
+        "job": [job.disease, job.model, [str(o.date()) for o in job.origins], job.countries],
+        "sources": job.sources,
+        "settings": [cfg.horizons, cfg.reporting_lag_weeks, cfg.max_staleness_weeks],
+        "trained": cfg.trained.model_dump(mode="json"),
+        "zero_shot": cfg.zero_shot.model_dump(mode="json"),
+        "disease": dc.model_dump(
+            mode="json", include={"context_weeks", "refit_weeks", "ode_inputs", "ode_calendar"}
+        ),
+        "own": own,
+        "data": int(pd.util.hash_pandas_object(history, index=False).sum() % (1 << 62)),
+    }
+    return hashlib.sha256(json.dumps(parts, default=str).encode()).hexdigest()[:24]
+
+
+Task = tuple[Job, pd.DataFrame, BacktestConfig, FittingConfig, Path | None]
+
+
+def _run(args: Task) -> pd.DataFrame:
+    job, history, cfg, fit_cfg, cached = args
+    if not isinstance(job, GlobalJob):
+        return run_job(job, history, cfg, fit_cfg)
+    if cached is not None and cached.is_file():
+        out: pd.DataFrame = pd.read_pickle(cached)  # our own cache
+        return out
+    out = run_global_job(job, history, cfg, fit_cfg=fit_cfg)
+    if cached is not None:  # write then rename: a killed run never leaves half a file
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        tmp = cached.with_suffix(f".{os.getpid()}.tmp")
+        out.to_pickle(tmp)
+        tmp.replace(cached)
+    return out
 
 
 def attach_observed(forecasts: pd.DataFrame, panel: pd.DataFrame) -> pd.DataFrame:
@@ -489,15 +538,21 @@ def run_backtest(
     progress: Callable[[str], None] | None = None,
     models: Sequence[str] | None = None,
     covariates: pd.DataFrame | None = None,
+    job_cache: Path | None = None,
 ) -> pd.DataFrame:
     """Point forecasts of every configured model (or only `models`) at every origin, with
     observed values. `progress`, if given, receives one line per finished job. `covariates`
-    (``covariates.parquet``) is joined onto the panel for the models that read covariates."""
+    (``covariates.parquet``) is joined onto the panel for the models that read covariates.
+    `job_cache` (Step 8): a folder where each global job's forecasts are saved as soon as it
+    finishes and read back on a later run with the same job, data and settings, so a long run
+    that is stopped resumes where it was."""
     jobs = plan_jobs(cfg, diseases, countries, models=models)
     if covariates is not None:
         panel = with_covariates(panel, covariates)
-    # global jobs first: they are the longest, so the pool stays busy at the end
-    jobs.sort(key=lambda j: 0 if isinstance(j, GlobalJob) else 1)
+    # global jobs first: they are the longest, so the pool stays busy at the end; then in the
+    # order of `models`, so the first models asked for finish first
+    order = {m: i for i, m in enumerate(models or [])}
+    jobs.sort(key=lambda j: (0, order.get(j.model, 0)) if isinstance(j, GlobalJob) else (1, 0))
     slices = {
         (str(d), str(loc)): g
         for (d, loc), g in panel.groupby(["disease", "location"], observed=True, sort=False)
@@ -515,7 +570,17 @@ def run_backtest(
             return frames[0] if len(frames) == 1 else pd.concat(frames)
         return slices.get((j.disease, j.location), empty)
 
-    tasks = [(j, _history(j), cfg, fit_cfg) for j in jobs]
+    tasks: list[Task] = []
+    n_cached = 0
+    for j in jobs:
+        h = _history(j)
+        cached = None
+        if job_cache is not None and isinstance(j, GlobalJob):
+            cached = job_cache / f"{j.disease}_{j.model}_{job_key(j, h, cfg)}.pkl"
+            n_cached += cached.is_file()
+        tasks.append((j, h, cfg, fit_cfg, cached))
+    if job_cache is not None and progress is not None:
+        progress(f"[backtest] {n_cached} of {len(jobs)} jobs already in {job_cache}")
     t0 = time.monotonic()
     done = 0
 
