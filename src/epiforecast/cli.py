@@ -334,6 +334,9 @@ def _backtest(args: argparse.Namespace) -> int:
         + (f" (metadata: `{meta.name}`)" if meta.is_file() else "")
         + " with `configs/backtest.yaml` and `configs/fitting.yaml`. Every forecast row,"
         + " with intervals, scores and phase, is in `forecasts.csv.gz`."
+        + " **Retrospective backtest**: each origin sees the latest revised snapshot of every"
+        + f" source cut at the origin, with a reporting lag of {cfg.reporting_lag_weeks} week(s)"
+        + ' (no data vintages; see docs/decisions.md "Rigour fixes").'
     )
     md = write_report(scored, panel, cfg, out, header=header, figures=not args.no_figures)
     print(f"wrote {md}")

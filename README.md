@@ -104,6 +104,13 @@ At each Monday origin every model sees only weeks that ended before it and forec
 ahead. Scores: MAE, MASE, relative MAE vs naive, 50%/95% interval coverage (intervals from past
 errors), by disease, horizon and wave phase. Leakage rules and choices: `docs/decisions.md`.
 
+This is a **retrospective backtest**: each origin sees the latest *revised* snapshot of every
+source, cut at the origin, with no reporting delay (none of the sources publish archived
+vintages). `--reporting-lag k` withholds the most recent k weeks at every origin to simulate
+publication delay; `make lag LAG=1` and `make lag LAG=2` rerun the headline models that way and
+`make rigour` compares them (`reports/rigour/RESULTS.md`). Settings were chosen on a development
+period whose targets end before each disease's `dev_end`; the rest is the test period.
+
 ## Baselines and physics-informed models (Steps 4 and 5)
 
 ```bash

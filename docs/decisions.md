@@ -694,3 +694,31 @@ variants, the job cache in `evaluation/backtest.py`, tables in `evaluation/step8
 - **Why:** the paper's interpretability claim is that β(t) tracks known drivers; the seed range
   shows which features are learned rather than noise. The figure is in-sample (the weights saw
   the history up to the training origin), stated in the caption.
+
+# Rigour fixes (dev/test boundary, reporting delays)
+
+Raised in review on 2026-12-13, before the paper. Code: `evaluation/periods.py` (the boundary),
+`--dev-only` / `--test-only` / `--reporting-lag` in `epiforecast backtest`, tables in
+`evaluation/rigour.py` (`make rigour` → `reports/rigour/RESULTS.md`), tests in
+`tests/unit/test_rigour.py`.
+
+## 2026-12-13 · Dev targets must end by dev_end; dev runs read no test weeks of any disease
+- **Found:** the dev period was defined by forecast origin (origin before `dev_end`), so the last
+  dev origins' 2–4-week-ahead targets fell after `dev_end`. For COVID (weekly origins) 27
+  location × target-week pairs (3 weeks × 9 countries) were scored in both periods. Checking the
+  rest of the protocol found a second, larger path: Step 7 models train on other diseases cut at
+  the origin, so the COVID dev runs (origins 2020–21) trained on flu weeks from 2015–21 and dengue
+  weeks from 2017–21, both those diseases' test periods, and the dengue dev runs (2015–16)
+  trained on flu's 2015–16 test weeks. The input and few-shot choices of Step 7 were made on
+  those runs.
+- **Done:** (1) a dev forecast now needs its origin before `dev_end` *and* its target week to
+  have ended by it (`week_start + 7 days <= dev_end`); dev origins with later targets are a
+  *boundary* used for nothing; test is unchanged (origins on or after `dev_end`). (2) A
+  `--dev-only` run reads only weeks that ended by each disease's own `dev_end`, as inputs, as
+  training data of other diseases and as targets (`periods.dev_panel`). (3) Every dev choice of
+  Steps 6 and 7 was re-made under these rules with the rule fixed at the time (Step 6: rescoring
+  the saved dev forecasts, since single-disease models read nothing after the origin; Step 7: a
+  new dev run, `make step7-dev-clean`, into `reports/step7_dev_clean`). Step 5's one design choice
+  (flat start) was a priori, and Step 8 chose nothing.
+- **Why:** a setting chosen on cells that are also test cells, or on models that learned from
+  test-period data, leaks test performance into the model, however slightly.

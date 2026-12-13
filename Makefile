@@ -1,4 +1,4 @@
-.PHONY: install install-all install-baselines lint test test-network data data-offline coverage fit backtest baselines physics-informed step6-dev step6 beta-figure step7-dev step7 step7-results step8 step8-beta step8-results
+.PHONY: lag lag-main lag-xd lag-all rigour step7-dev-clean install install-all install-baselines lint test test-network data data-offline coverage fit backtest baselines physics-informed step6-dev step6 beta-figure step7-dev step7 step7-results step8 step8-beta step8-results
 install:      ; uv sync --extra dev
 install-all:  ; uv sync --extra dev --extra torch
 install-baselines: ; uv sync --extra dev --extra torch --extra baselines
@@ -43,3 +43,19 @@ step7-results: ; uv run python -m epiforecast.evaluation.step7
 step8:        ; caffeinate -i uv run epiforecast backtest --workers 8 --no-figures --out reports/step8 --job-cache data/cache/step8_jobs --models naive --ablations && $(MAKE) step8-results
 step8-beta:   ; caffeinate -i uv run python -m epiforecast.physics_informed.step8_beta --workers 8
 step8-results: ; uv run python -m epiforecast.evaluation.step8
+# Rigour fixes (docs/decisions.md "Rigour fixes"). step7-dev-clean: the Step 7 dev choices
+# re-made from a dev run that reads no disease's weeks after its own dev_end. lag: the headline
+# models at a simulated reporting lag of LAG weeks, test origins only, with the full run's
+# training origins; resumable through a job cache. rigour: reports/rigour/RESULTS.md.
+STEP7_DEV_CLEAN = naive xd_single xd_lodo xd_single_weather xd_lodo_weather xd_single_c26 xd_lodo_c26 $(STEP7_DEV_FEW)
+step7-dev-clean: ; caffeinate -i uv run epiforecast backtest --workers 8 --dev-only --no-figures --out reports/step7_dev_clean --models $(STEP7_DEV_CLEAN)
+LAG ?= 1
+LAG_MAIN = naive lightgbm chronos timesfm neural_ode
+LAG_XD = naive xd_single xd_lodo xd_lodo_direct
+LAG_RUN = caffeinate -i env DYLD_FALLBACK_LIBRARY_PATH="$(TORCH_LIB)" .venv/bin/python -m epiforecast.cli backtest --workers 8 --no-figures --test-only --reporting-lag $(LAG) --job-cache data/cache/lag_jobs
+lag-main:     ; $(LAG_RUN) --out reports/lag/lag$(LAG) --models $(LAG_MAIN) --ablations full direct
+lag-xd:       ; $(LAG_RUN) --out reports/lag/lag$(LAG)_step7 --models $(LAG_XD)
+lag:          ; $(MAKE) lag-main && $(MAKE) lag-xd
+# every lag run in order (Steps 6 and 8 first, then Step 7); ~14 h on 8 workers, resumable
+lag-all:      ; $(MAKE) lag-main LAG=1 && $(MAKE) lag-main LAG=2 && $(MAKE) lag-xd LAG=1 && $(MAKE) lag-xd LAG=2 && $(MAKE) rigour
+rigour:       ; uv run python -m epiforecast.evaluation.rigour
