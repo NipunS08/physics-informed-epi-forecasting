@@ -139,7 +139,7 @@ def _stack(
         y=np.array(ys, dtype=np.float64).reshape(-1, h),
         end_week=pd.DatetimeIndex(weeks),
         offsets=tuple(int(k) for k in offsets),
-        z=None if zs is None else np.array(zs, dtype=np.float64).reshape(-1, length, n_cov),
+        z=None if zs is None else np.array(zs, dtype=np.float64).reshape(len(xs), length, n_cov),
         log_pop=None if pops is None else np.log(np.array(pops, dtype=np.float64)),
         location=None if locs is None else np.array(locs, dtype=np.str_),
     )

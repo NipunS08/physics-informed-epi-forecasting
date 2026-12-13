@@ -143,3 +143,50 @@ diseases:
       neural_ode_b_ctx_short: { location_embedding: 4, n_seeds: 3, context_weeks: 26 }
       neural_ode_b_ctx_long: { location_embedding: 4, n_seeds: 3, context_weeks: 104 }
       neural_ode_tuned: { location_embedding: 4, n_seeds: 3, context_weeks: 104 }
+# Step 7 cross-disease transfer (physics_informed/cross_disease.py, docs/decisions.md "Step 7").
+# One neural ODE whose learned parts are shared by every disease: it outputs log(R / R_flat)
+# and S/E/I/R state offsets, and each disease's own ODE (from its config) turns them into
+# cases. Inputs are the same for every disease: the case history only (weather was tried on
+# the dev periods and hurt every disease, see decisions.md). Every disease's history is cut as of
+# the training origin. Not in the diseases' `models` lists: run with --models into
+# reports/step7 (make step7), so the Step 3-6 common sets are untouched.
+cross_disease:
+  inputs: []                 # dev choice (was weather: temperature, humidity, rainfall)
+  calendar: false
+  context_weeks: 52
+  n_seeds: 3
+  max_log_multiplier: 3.0
+  cache_dir: data/cache/step7
+  models:
+    xd_single: { train: self }            # the target disease only (same model: the reference)
+    xd_lodo:   { train: others }          # the two other diseases; the target is never seen
+    xd_joint:  { train: all, disease_embedding: 4 }   # all three, knowing which is which
+    # no-physics controls: same encoder, inputs and training; a direct head instead of the ODE
+    xd_single_direct: { train: self, kind: direct }
+    xd_lodo_direct:   { train: others, kind: direct }
+    # dev-only candidates for the shared settings (docs/decisions.md "Step 7"; their forecasts
+    # are in reports/step7_dev): weather inputs (the first design), and weather with a 26-week
+    # window. xd_single_cases / xd_lodo_cases in reports/step7_dev are today's xd_single / xd_lodo.
+    xd_single_weather: { train: self, inputs: [temperature_c, specific_humidity_gkg, rainfall_mm] }
+    xd_lodo_weather:   { train: others, inputs: [temperature_c, specific_humidity_gkg, rainfall_mm] }
+    xd_single_c26:     { train: self, inputs: [temperature_c, specific_humidity_gkg, rainfall_mm], context_weeks: 26 }
+    xd_lodo_c26:       { train: others, inputs: [temperature_c, specific_humidity_gkg, rainfall_mm], context_weeks: 26 }
+    # Few-shot recipe, chosen on COVID's dev period only (flu + dengue -> COVID with 8 weeks
+    # of COVID history), never on dengue: fine-tuning steps at lr 3e-4 (0.3x training lr).
+    xd_cv8_zero:    { train: others, diseases: [covid], few_shot: { history_weeks: 8, finetune_steps: 0 } }
+    xd_cv8_t30:     { train: others, diseases: [covid], few_shot: { history_weeks: 8, finetune_steps: 30 } }
+    xd_cv8_t100:    { train: others, diseases: [covid], few_shot: { history_weeks: 8, finetune_steps: 100 } }
+    xd_cv8_t300:    { train: others, diseases: [covid], few_shot: { history_weeks: 8, finetune_steps: 300 } }
+    xd_cv8_scratch: { train: self, diseases: [covid], few_shot: { history_weeks: 8 } }
+    # Dengue few-shot (frozen after the COVID dev run above, where fine-tuning hurt at every
+    # step count: 0 steps 1.074, 30 1.150, 100 1.166, 300 1.208, scratch 1.386). The chosen
+    # recipe is the pretrained model as is (`zero`); `tune` (30 steps, the mildest) is kept as
+    # the pre-declared fine-tuning comparison the plan asks for. history_weeks 8 and 26.
+    xd_few8_zero:     { train: others, diseases: [dengue], few_shot: { history_weeks: 8, finetune_steps: 0 } }
+    xd_few8_tune:     { train: others, diseases: [dengue], few_shot: { history_weeks: 8, finetune_steps: 30 } }
+    xd_few8_scratch:  { train: self, diseases: [dengue], few_shot: { history_weeks: 8 } }
+    xd_few8_chronos:  { kind: chronos, diseases: [dengue], few_shot: { history_weeks: 8 } }
+    xd_few26_zero:    { train: others, diseases: [dengue], few_shot: { history_weeks: 26, finetune_steps: 0 } }
+    xd_few26_tune:    { train: others, diseases: [dengue], few_shot: { history_weeks: 26, finetune_steps: 30 } }
+    xd_few26_scratch: { train: self, diseases: [dengue], few_shot: { history_weeks: 26 } }
+    xd_few26_chronos: { kind: chronos, diseases: [dengue], few_shot: { history_weeks: 26 } }
