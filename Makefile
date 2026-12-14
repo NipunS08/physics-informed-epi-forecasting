@@ -1,4 +1,4 @@
-.PHONY: realtime-beta early-warning lag lag-main lag-xd lag-all rigour step7-dev-clean install install-all install-baselines lint test test-network data data-offline coverage fit backtest baselines physics-informed step6-dev step6 beta-figure step7-dev step7 step7-results step8 step8-beta step8-results
+.PHONY: lockdown realtime-beta early-warning lag lag-main lag-xd lag-all rigour step7-dev-clean install install-all install-baselines lint test test-network data data-offline coverage fit backtest baselines physics-informed step6-dev step6 beta-figure step7-dev step7 step7-results step8 step8-beta step8-results
 install:      ; uv sync --extra dev
 install-all:  ; uv sync --extra dev --extra torch
 install-baselines: ; uv sync --extra dev --extra torch --extra baselines
@@ -67,3 +67,5 @@ rigour:       ; uv run python -m epiforecast.evaluation.rigour
 # early-warning tables (reports/early_warning/RESULTS.md)
 realtime-beta: ; caffeinate -i uv run python -m epiforecast.physics_informed.realtime_beta --workers $(or $(WORKERS),8)
 early-warning: ; uv run python -m epiforecast.evaluation.early_warning
+# Rigour item 5: lockdown confounding (lagged policy, event study, IV-style, learned effect)
+lockdown:     ; env DYLD_FALLBACK_LIBRARY_PATH="$(TORCH_LIB)" .venv/bin/python -m epiforecast.evaluation.lockdown
