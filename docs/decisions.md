@@ -1,4 +1,4 @@
-# Decisions and deviations from the Step 1 guide
+# Decisions and deviations from the setup guide
 
 Each entry: date · guide section · what the guide said · what was done · why.
 
@@ -10,7 +10,7 @@ Each entry: date · guide section · what the guide said · what was done · why
 ## 2026-12-11 · §8.3 T-DYN-7 · Flu seasonal entrainment
 - **Guide:** "Flu default, 10 years → yearly peaks of I are 365 ± 14 days apart after a 3-year burn-in."
 - **Done:** the test uses the flu defaults with `omega = 0.005` (immunity ~200 days) instead of the YAML default `0.0027`. The YAML is unchanged.
-- **Why:** with the YAML defaults (R0 = 1.6, amplitude 0.3, immunity ~1 year) the SIRS model does not lock to the annual forcing: peak gaps are irregular (about 220–680 days, still irregular after 40 simulated years). That is real dynamics, not a builder bug. With `omega = 0.005` the peaks are 365 ± 1 days apart. The YAML values are only Step 2 starting guesses (§1.3), so they were left as written; Step 2 should keep in mind that annual flu cycles need shorter immunity or stronger forcing in this model.
+- **Why:** with the YAML defaults (R0 = 1.6, amplitude 0.3, immunity ~1 year) the SIRS model does not lock to the annual forcing: peak gaps are irregular (about 220–680 days, still irregular after 40 simulated years). That is real dynamics, not a builder bug. With `omega = 0.005` the peaks are 365 ± 1 days apart. The YAML values are only starting guesses for the physics fits (§1.3), so they were left as written; the physics fits should keep in mind that annual flu cycles need shorter immunity or stronger forcing in this model.
 
 ## 2026-12-11 · §1.1 pyproject.toml · `ignore = ["PD901"]`
 - **Guide:** `[tool.ruff.lint] ignore = ["PD901"]` to allow `df` as a name.
@@ -20,7 +20,7 @@ Each entry: date · guide section · what the guide said · what was done · why
 ## 2026-12-11 · §1.8 `filter_as_of(..., horizon_weeks=0)`
 - **Guide:** the signature has `horizon_weeks: int = 0` but the docstring does not say what it does.
 - **Done:** `horizon_weeks = k` withholds the `k` most recent complete weeks in addition to the cutoff rule (a reporting lag). With the default 0 the behaviour is exactly the documented rule.
-- **Why:** it is the only reading that keeps the function causal and useful for Step 3 (publication lag). Step 3 can revisit it.
+- **Why:** it is the only reading that keeps the function causal and useful for the backtest (publication lag). The backtest can revisit it.
 
 ## 2026-12-11 · §1.7 `daily_to_weekly` drop count
 - **Guide:** partial weeks are dropped and "counted in the DropReport", but the binding return type is a DataFrame only.
@@ -57,27 +57,27 @@ Each entry: date · guide section · what the guide said · what was done · why
 |---|---|---|
 | Q-1 | Answered | Repo `physics-informed-epi-forecasting`, package `epiforecast` |
 | Q-2 | Answered (Nipun, 2026-12-11) | All-three set BRA, COL, PER; India kept for COVID and flu only; Mexico kept everywhere but does not qualify on dengue (see entry above and `docs/data_sources.md`) |
-| Q-3 | Answered | "30+ countries" counts countries in total across diseases. Step 1 configures 9; `reports/coverage_discovery.md` lists 227 / 107 / 34 usable countries for COVID / flu / dengue, so the target is reachable when configs grow in later steps |
+| Q-3 | Answered | "30+ countries" counts countries in total across diseases. The setup configures 9; `reports/coverage_discovery.md` lists 227 / 107 / 34 usable countries for COVID / flu / dengue, so the target is reachable when the configs grow later |
 | Q-4 | Answered | Flu target = FluNet `INF_ALL` summed over origin sources; `SPEC_PROCESSED_NB` stored as `denominator`; sentinel-only available via `origin_sources` |
 | Q-5 | Answered | FluView loader built and tested; out of the default build (`extra_sources` opt-in) |
-| Q-6 | Answered | All available weeks loaded; Step 2/3 choose the window |
+| Q-6 | Answered | All available weeks loaded; the physics fits and the backtest choose the window |
 | Q-7 | Answered | NaN stored where covariates end (e.g. India stringency after 2022-12-26); no filling |
-| Q-8 | Deferred to Step 4 | Experiment tracking choice; `config_hash` is the hook |
-| Q-9 | Deferred to Step 8 | Code and `MANIFEST.json` only are published for now |
+| Q-8 | Deferred to the learned baselines | Experiment tracking choice; `config_hash` is the hook |
+| Q-9 | Deferred to the ablations | Code and `MANIFEST.json` only are published for now |
 
 
-# Step 2 (physics baselines) decisions
+# Physics baselines decisions
 
-Step 2 has no separate guide; its scope is the plan's line for weeks 3–4 ("fix the original SIR
+The physics baselines have no separate guide; their scope is the plan's line for weeks 3–4 ("fix the original SIR
 issues, add a reporting rate ρ, fit each disease's model with `solve_ivp` + `least_squares`") and
-the open decisions listed in §12.3 of the Step 1 guide. Each is answered below.
+the open decisions listed in §12.3 of the setup guide. Each is answered below.
 
 ## 2026-12-11 · §12.3 · Observation model and ρ
 - **Done:** `predicted[w] = ρ · N · (C(t_{w+1}) − C(t_w))`, with C the config's counter, N the
   location's population and ρ the config's `observation.reporting_rate`, on week boundaries
   `t_w = t0 + 7w` days (`epiforecast/fitting/problem.py`). Negative ΔC from round-off (~1e-16) is
   clipped to 0.
-- **Why:** this is the bridge from Step 1 (AD-5). It replaces the legacy incidence-as-prevalence
+- **Why:** this is the bridge from the setup's model builder (AD-5). It replaces the legacy incidence-as-prevalence
   arithmetic (L6) and the weekly Euler step (L11).
 
 ## 2026-12-11 · §12.3 · Loss function
@@ -103,7 +103,7 @@ the open decisions listed in §12.3 of the Step 1 guide. Each is answered below.
   multi-season fits per country (flu 2014–2019 and 2022-07 → 2026-06, skipping the COVID-era flu
   collapse; dengue 2014–2019 and 2020–2025) with 12 starts each.
 - **Why:** one constant β cannot produce COVID's successive variant waves, so a whole-series COVID
-  fit would only show that. The yearly flu/dengue fits are the fair physics baseline for Step 3;
+  fit would only show that. The yearly flu/dengue fits are the fair physics baseline for the backtest;
   the multi-season fits test how much a single parameter set explains (it explains the average
   season, not year-to-year differences, see `reports/fits/README.md`).
 
@@ -140,7 +140,7 @@ the open decisions listed in §12.3 of the Step 1 guide. Each is answered below.
 ## 2026-12-11 · Out-of-window check is not the backtest
 - **Done:** each fit is extended 4 weeks past its window and compared with the observed weeks and
   a naive last-value forecast (`fc vs naive` in the report).
-- **Why:** a quick sanity check of what the physics baseline does out of sample. Step 3 owns the
+- **Why:** a quick sanity check of what the physics baseline does out of sample. The backtest owns the
   real evaluation (as-of data, every forecast origin, MASE, intervals, wave phases).
 
 ## 2026-12-11 · §1.3 flu.yaml · Importation term added to the flu model
@@ -153,11 +153,11 @@ the open decisions listed in §12.3 of the Step 1 guide. Each is answered below.
   because infections are seeded from abroad every year. With the importation term, the same fits
   for BRA/COL/MEX went to R² 0.20–0.68. Imported infections are a tiny share of incidence
   (iota ~1e-5/day), so leaving them out of C changes weekly counts negligibly; the builder maps one
-  transition per counter and changing that was not worth it here. Consistent with the Step 1 note
+  transition per counter and changing that was not worth it here. Consistent with the setup note
   on T-DYN-7 that annual flu cycles need more than the YAML defaults.
 
 
-# Step 3 (evaluation) decisions
+# Backtest (evaluation) decisions
 
 Scope from the plan's line for week 5: *rolling backtest (1–4 weeks ahead), MAE / MASE / interval
 coverage, results by wave phase and by disease, no data leakage*. Code in
@@ -167,18 +167,18 @@ coverage, results by wave phase and by disease, no data leakage*. Code in
 ## 2026-12-11 · Forecast origins and horizons
 - **Done:** an origin is a Monday cutoff t. A model sees `filter_as_of(history, t)` (weeks that
   ended before t) and forecasts the weeks starting t, t+7, t+14, t+21 (horizons 1–4). COVID
-  origins are weekly from 2020-05-25 to 2023-12-25 (188 origins, the Step 2 rolling span); flu
+  origins are weekly from 2020-05-25 to 2023-12-25 (188 origins, the span of the rolling physics fits); flu
   (2011-01 → 2026-11) and dengue (2015-01 → 2025-12) origins are every 4 weeks.
 - **Why:** COVID fits take ~1–3 s, so every week is affordable. Flu and dengue fits use 52-week
   windows and take 7–30 s each; every 4th week keeps the full run under two hours on 8 workers and
   still gives 190 / 140 origins per location, enough for stable averages and for the interval
-  calibration window. The physics model is refitted at every origin with the unchanged Step 2
+  calibration window. The physics model is refitted at every origin with the unchanged physics-fit
   settings (`configs/fitting.yaml`), on the last 12 (COVID) or 52 (flu, dengue) weeks.
 
 ## 2026-12-11 · Countries
 - **Done:** COVID and flu for all 9 configured countries (BRA, COL, PER, IND, MEX, USA, CAN, RUS,
   CHN); dengue for the all-three set BRA, COL, PER.
-- **Why:** Step 2 fitted 5 countries to keep the report readable; the backtest scores every
+- **Why:** the physics fits used 5 countries to keep the report readable; the backtest scores every
   configured country. Mexico's dengue series (46% missing, Q-2) is left out of the backtest
   because whole years are absent and most origins would have no fit window.
 
@@ -202,10 +202,10 @@ coverage, results by wave phase and by disease, no data leakage*. Code in
 
 ## 2026-12-11 · Baselines scored
 - **Done:** `naive` (last observed value, if it is at most 4 weeks old), `seasonal_naive`
-  (same week 52 weeks earlier; flu and dengue only) and `physics` (Step 2).
+  (same week 52 weeks earlier; flu and dengue only) and `physics` (the physics baseline).
 - **Why:** naive is the reference for MASE and relative MAE. Seasonal naive is a free and
   strong reference for seasonal diseases, so the physics model's seasonality has something to
-  beat. LightGBM, LSTM, PatchTST and the foundation models remain Step 6.
+  beat. LightGBM, LSTM, PatchTST and the foundation models come with the learned baselines.
 
 ## 2026-12-11 · Metrics
 - **Done:** MAE in counts per location; MASE = absolute error / mean absolute one-week change of
@@ -225,7 +225,7 @@ coverage, results by wave phase and by disease, no data leakage*. Code in
   are `point · exp(error quantiles)` on the log1p scale. Fewer than 20 past errors: no interval.
 - **Why:** neither naive nor the least-squares physics fit has a predictive distribution, and a
   parameter-uncertainty band from the Jacobian would ignore model error, which dominates here.
-  Empirical errors give the same treatment to every model, including the Step 6 baselines, and
+  Empirical errors give the same treatment to every model, including the learned baselines, and
   are causal. Errors are pooled over locations because the log scale makes them comparable and
   a location alone gives too few errors early on.
 
@@ -233,13 +233,13 @@ coverage, results by wave phase and by disease, no data leakage*. Code in
 - **Done:** each target week is labelled growth, peak, decline or low from the smoothed observed
   series (3-week centred mean of log1p counts; peak = within ±1 week of a local maximum above 30%
   of the local 53-week maximum; low = below 10% of it; otherwise the sign of the 2-week slope).
-- **Why:** turning points are where Step 2 saw the physics model fail. The labels use centred
+- **Why:** turning points are where the physics fits saw the physics model fail. The labels use centred
   windows, i.e. future data, which is fine because they only slice scores and are never inputs.
 
-# Step 4 (baselines) decisions
+# Learned baselines decisions
 
 Scope from the plan's line for week 6: *naive, physics only, LightGBM, LSTM, PatchTST, Chronos /
-TimesFM (zero-shot)*. Naive and physics already existed (Step 3); the five new models plug into
+TimesFM (zero-shot)*. Naive and physics already existed (backtest); the five new models plug into
 the same backtest, so every model is scored on the same origins, horizons, metrics, intervals and
 common set. Code in `src/epiforecast/evaluation/` (`windows.py`, `learned.py`, global jobs in
 `backtest.py`), settings in `configs/backtest.yaml` (`trained`, `zero_shot`, per-disease
@@ -272,14 +272,14 @@ common set. Code in `src/epiforecast/evaluation/` (`windows.py`, `learned.py`, g
   of year of each week; PatchTST sees the window only (channel-independent, as in the paper). No
   weather, stringency or vaccination covariates.
 - **Why:** these baselines measure how far pattern learning gets without epidemiology or
-  covariates. Covariates come with the main model in Step 5 and get their own ablation in Step 12.
+  covariates. Covariates come with the main model (the neural ODE) and get their own ablation.
 
 ## 2026-12-12 · No tuning, fixed training length, one seed
 - **Done:** small standard sizes (LightGBM 300 trees, 15 leaves; LSTM 64 units; PatchTST 2 layers,
   d_model 64, patches of 8 weeks with stride 4), AdamW for 40 epochs bounded to 200–3000 steps, no
   early stopping, seed 0.
 - **Why:** choosing hyperparameters on backtest scores would leak test performance into the
-  model, and no clean validation period exists for COVID. Seeds are a Step 12 ablation.
+  model, and no clean validation period exists for COVID. Seeds are an ablation.
 
 ## 2026-12-12 · Zero-shot models: Chronos-3 small and TimesFM 2.5
 - **Done:** `amazon/chronos-3-small` (156M, released 2026-12-06, the maintainers' pick for CPUs)
@@ -299,7 +299,7 @@ common set. Code in `src/epiforecast/evaluation/` (`windows.py`, `learned.py`, g
   models' native quantiles are not used.
 - **Why:** the comparison stays on identical cells and identical interval methods.
 
-## 2026-12-12 · Saved Step 3 forecasts are reused
+## 2026-12-12 · Saved backtest forecasts are reused
 - **Done:** `epiforecast backtest --models ...` runs only the listed models and keeps every other
   row of `reports/backtest/forecasts.csv.gz`; `make baselines` runs the five new models this way.
 - **Why:** naive, seasonal naive and physics are deterministic, and the physics refit takes about
@@ -312,38 +312,38 @@ common set. Code in `src/epiforecast/evaluation/` (`windows.py`, `learned.py`, g
   Mac; building LightGBM without OpenMP failed because the installed Command Line Tools' SDK is
   newer than their linker. `uv run` and `/bin/sh` scripts drop `DYLD_*` variables.
 
-# Step 5 (physics-informed models) decisions
+# Physics-informed models (neural ODE, PINN) decisions
 
 Scope from the plan's line for weeks 7–9: *PINN (reference), neural ODE with β = NN(inputs) (main
 model), hybrid (optional). COVID first, then flu and dengue via config.* Both models plug into the
-Step 3 backtest, so they are scored on the same origins, horizons, metrics, intervals and common
-set as Steps 3 and 4. Code in `src/epiforecast/physics_informed/` (`spec.py`, `neural_ode.py`,
+backtest, so they are scored on the same origins, horizons, metrics, intervals and common
+set as the physics and learned baselines. Code in `src/epiforecast/physics_informed/` (`spec.py`, `neural_ode.py`,
 `pinn.py`), settings in `configs/backtest.yaml` (`trained.neural_ode`, `pinn`, per-disease
 `ode_inputs`, `ode_calendar`, `dev_end`). The hybrid model is not built (first in the plan's cut
 order).
 
 ## 2026-12-12 · β becomes a `neural` transmission kind; nothing disease-specific in the code
 - **Done:** a `neural` transmission kind reads β(t) from a callable supplied at run time. The
-  Step 5 models take a disease config, switch every transmission channel to `neural` (the level
+  physics-informed models take a disease config, switch every transmission channel to `neural` (the level
   parameter `beta` or `beta0` gives its bounds), keep every other rate at its config value, and
   run the config's own compartment model in torch (`models.builder`, TorchBackend). Flu and dengue
   need no code, only their configs: dengue's two channels (human←mosquito, mosquito←human) each get
   a network output.
-- **Why:** the Step 1 builder was designed for this swap (AD-3); one code path for all diseases is
-  what the cross-disease steps need.
+- **Why:** the setup's builder was designed for this swap (AD-3); one code path for all diseases is
+  what cross-disease transfer needs.
 
 ## 2026-12-12 · Neural ODE: encoder → state and β(t) → ODE → change in weekly incidence
 - **Done:** for each window a GRU encoder reads the as-of case window (log1p relative to the last
-  value, as the Step 4 models), the disease's covariates and static features (per-capita level,
+  value, as the learned baselines), the disease's covariates and static features (per-capita level,
   level, time of year). It outputs the compartment fractions at the start of the last visible week
-  (softmax per group around the Step 2 prior state from `fitting.yaml`) and a latent vector h. A
+  (softmax per group around the physics-fit prior state from `fitting.yaml`) and a latent vector h. A
   second network gives β(t) = NN(h, t, time of year of t) within the config bounds. torchdiffeq
   integrates the ODE (fixed-step RK4, 1 day) over that week and the 4 forecast weeks, and the
   forecast is the change of weekly incidence (counter increase) relative to the last visible week,
-  `log(ΔC_k / ΔC_0)`. The model is global per disease, retrained in the Step 4 blocks (13 weeks
+  `log(ΔC_k / ΔC_0)`. The model is global per disease, retrained in the learned baselines' blocks (13 weeks
   COVID, 26 flu/dengue) on the same L1 log-change loss with the same training loop.
-- **Why:** predicting the change cancels the reporting rate ρ, which Step 2 found weakly
-  identified, and lets one model serve countries of very different size, as in Step 4. Taking the
+- **Why:** predicting the change cancels the reporting rate ρ, which the physics fits found weakly
+  identified, and lets one model serve countries of very different size, as the learned baselines do. Taking the
   state from an encoder rather than fitting it per window keeps the model global and cheap. The
   physics is a hard constraint: every forecast is a solution of the disease's ODE; the network
   only chooses the state and β(t). Fixed-step RK4 at 1 day agrees with LSODA to 2e-4 in log change
@@ -363,7 +363,7 @@ order).
 - **Why:** the plan's table of extra inputs. OxCGRT stringency stops at the end of 2022 and OWID
   vaccination in March 2023, so for 2023 origins they hold their last values. Real-time weather
   would be available with a few days' lag; with reporting lag 0 the backtest is pseudo-out-of-sample
-  anyway (Step 3). T-EVAL-2 now corrupts covariates as well as targets after the cutoff.
+  anyway (backtest). T-EVAL-2 now corrupts covariates as well as targets after the cutoff.
 
 ## 2026-12-12 · Flat start
 - **Done:** at initialization the encoder outputs the prior state and β sits at the value that
@@ -378,10 +378,10 @@ order).
   choice). Four COVID variants were run: the first version (dev relative MAE 1.250), plus the flat
   start (1.263), learning rate 3e-3 (1.325) and 3× more training epochs (1.312). The flat start was
   kept because it is the a-priori sensible default and the dev difference is within noise; the
-  training settings stay those of the Step 4 LSTM. The report scores dev and test periods
+  training settings stay those of the baseline LSTM. The report scores dev and test periods
   separately, and the test period was used for nothing.
 - **Why:** choosing a model on the scores it is judged on leaks test performance into the model
-  (Step 4 avoided tuning altogether). The COVID dev period is data-starved: every trained model,
+  (the learned baselines avoided tuning altogether). The COVID dev period is data-starved: every trained model,
   LightGBM included, is worse than naive there, so it is a weak guide, which is why so few choices
   were made on it.
 
@@ -400,11 +400,11 @@ order).
   set on synthetic SEIR data with β falling mid-window (1, 10, 100 all recover β within 2%; 10
   keeps the residual small without hurting the data fit), not on the backtest.
 
-# Step 6 (improve the neural ODE) decisions
+# Neural ODE tuning decisions
 
-Scope from the Step 6 brief: (6a) better inputs for the Step 5 weak spots (COVID growth, flu
-peaks), (6b) global vs per-country training, (6c) ensembles with the foundation models, (6d)
-honest tuning on the development periods. Everything is scored through the Step 3 backtest on the
+Scope from the tuning brief: better inputs for the base neural ODE's weak spots (COVID growth,
+flu peaks), global vs per-country training, ensembles with the foundation models, and
+honest tuning on the development periods. Everything is scored through the backtest on the
 same cells. Code: `data/sources/covariants.py`, `data/sources/weather.py` (`HumidityLoader`),
 `physics_informed/neural_ode.py` (location embedding, `PerLocationNeuralODE`, seed averaging),
 `evaluation/ensembles.py`, the `--dev-only` CLI flag; settings in `configs/backtest.yaml`
@@ -415,13 +415,13 @@ same cells. Code: `data/sources/covariants.py`, `data/sources/weather.py` (`Humi
   that differ from its `neural_ode` only in the fields set (inputs, per-location training,
   location embedding, context window, hidden size, learning rate, seed, number of seeds). A variant
   runs through the same jobs, blocks, windows and loss as `neural_ode`. The base `neural_ode`
-  now lists its Step 5 inputs explicitly (`ode_inputs`) so adding covariates to a disease config
-  cannot change it; a dev-only rerun reproduces the saved Step 5 forecasts exactly (max
+  now lists its original inputs explicitly (`ode_inputs`) so adding covariates to a disease config
+  cannot change it; a dev-only rerun reproduces the saved base forecasts exactly (max
   difference 0).
-- **Why:** every comparison in Step 6 (and the Step 8 ablations) is then one line of config, and
+- **Why:** every comparison in the tuning (and in the ablations) is then one line of config, and
   the tuning log is the config itself.
 
-## 2026-12-12 · 6a COVID input: share of recently emerged variants (CoVariants), 6-week lag
+## 2026-12-12 · Inputs, COVID: share of recently emerged variants (CoVariants), 6-week lag
 - **Done:** a new source `covariants` reads CoVariants.org's per-country clade counts (GISAID
   sequences by two-week collection period; the counts behind OWID's variant charts, whose CSV
   downloads refuse scripted requests). Covariate `variant_novel_share` = share of a period's
@@ -440,18 +440,18 @@ same cells. Code: `data/sources/covariants.py`, `data/sources/weather.py` (`Humi
   forward-filled in the data layer (T-LEAK-3); the model's covariate windows carry the last
   earlier value, as for every covariate.
 
-## 2026-12-12 · 6a flu input: specific humidity (Open-Meteo)
+## 2026-12-12 · Inputs, flu: specific humidity (Open-Meteo)
 - **Done:** a new source `weather_humidity` downloads daily dew point and surface pressure for
-  the same population-weighted points as temperature (separate cache files, so the Step 1 weather
+  the same population-weighted points as temperature (separate cache files, so the original weather
   files are not refetched) and computes specific humidity (g/kg, Magnus/Bolton vapour pressure),
-  averaged per week. Flu already had temperature since Step 5, so "temperature and humidity" means
+  averaged per week. Flu already had temperature in the base neural ODE, so "temperature and humidity" means
   adding humidity.
 - **Why:** absolute (specific) humidity, not relative humidity, is the measure linked to
   influenza survival and transmission (Shaman & Kohn 2009; Shaman et al. 2010). Surface pressure
   matters for high cities (Mexico City ~780 hPa). Real-time weather would be available within days,
   so the same as-of rule as temperature applies.
 
-## 2026-12-12 · 6b per-country training and a per-country vector
+## 2026-12-12 · Per-country training and a per-country vector
 - **Done:** two options. `per_location: true` trains one neural ODE per country on that
   country's windows only (same architecture and training; a country with fewer than 4 windows
   at a block's training origin gets no forecast). `location_embedding: k` keeps one model for all
@@ -459,14 +459,14 @@ same cells. Code: `data/sources/covariants.py`, `data/sources/weather.py` (`Humi
   only country-specific parameters (the β network and the ODE stay shared; ρ cancels in the
   log-change target, so there is no per-country ρ to learn). A country not seen in training gets
   the zero vector, so the model still forecasts it.
-- **Why:** the Step 5 model was already global with everything shared; 6b asks whether
-  per-country fitting or country-specific parameters do better. For Step 7 (train on two diseases,
+- **Why:** the base neural ODE was already global with everything shared; the question is whether
+  per-country fitting or country-specific parameters do better. For cross-disease transfer (train on two diseases,
   forecast the third) the design keeps the disease-specific parts (the compartment ODE and its
   number of β channels, from the config) separate from the shared parts (encoder and β network
   inputs), and keys countries by ISO code so BRA/COL/PER can share a vector across diseases;
   unseen countries or diseases fall back to the zero vector.
 
-## 2026-12-12 · 6c ensembles are computed from saved forecasts
+## 2026-12-12 · Ensembles are computed from saved forecasts
 - **Done:** `ensembles` in `backtest.yaml` combine members' point forecasts per (disease,
   location, origin, horizon), only where every member has one. `equal` is the arithmetic mean;
   `inverse_error` weights each member by 1 / its mean absolute log error over target weeks that
@@ -480,15 +480,15 @@ same cells. Code: `data/sources/covariants.py`, `data/sources/weather.py` (`Humi
   foundation models. Without the FM-only and LightGBM controls an ensemble gain could just be
   averaging.
 
-## 2026-12-12 · 6d protocol: dev-only runs, 3 seeds, a rule fixed in advance
+## 2026-12-12 · Tuning protocol: dev-only runs, 3 seeds, a rule fixed in advance
 - **Done:** tuning runs use `epiforecast backtest --dev-only`, which keeps only origins before
-  each disease's `dev_end` (COVID 2021-07-01, flu 2015-01-01, dengue 2017-01-01, the Step 5 split,
-  recorded in `backtest.yaml`), writing to `reports/step6_dev/`. Training blocks start at the same
+  each disease's `dev_end` (COVID 2021-07-01, flu 2015-01-01, dengue 2017-01-01, the base neural ODE's split,
+  recorded in `backtest.yaml`), writing to `reports/tuning_dev/`. Training blocks start at the same
   first origin, so a dev forecast is identical to the full run's forecast at that origin. The
   seed alone moves dev relative MAE by up to 0.16 (COVID 1.25–1.41, flu 0.90–0.99, dengue
   1.04–1.09), so single runs cannot rank options. Rule, fixed after the first stage A run showed this spread
   and before the seed repeats: an option is kept for a disease if the mean of its dev relative MAE over seeds 0, 1, 2 is below the base's mean.
-  Stage A compared the inputs (6a), per-country training and the embedding (6b); stage B tuned the
+  Stage A compared the inputs, per-country training and the embedding; stage B tuned the
   hidden size and the input window on top of each disease's stage A choice, each candidate being
   the average of 3 seeds; the final model is the stage B winner. The test period was then scored
   once, in one full run; nothing was changed after it.
@@ -497,13 +497,13 @@ same cells. Code: `data/sources/covariants.py`, `data/sources/weather.py` (`Humi
   average beats the mean single seed for every disease (COVID 1.28 vs 1.31, flu 0.94 vs 0.96,
   dengue 1.055 vs 1.064).
 
-## 2026-12-12 · 6d what the dev runs chose (frozen before the full run)
+## 2026-12-12 · What the dev runs chose (frozen before the full run)
 Dev relative MAE vs naive, mean over seeds 0–2 (stage A) or of the 3-seed-average model (stage B);
-lower is better. All numbers from `reports/step6_dev/`.
+lower is better. All numbers from `reports/tuning_dev/`.
 
 | stage | candidate | COVID | flu | dengue |
 |---|---|---:|---:|---:|
-| A | Step 5 `neural_ode` (seeds 0–2) | 1.307 | 0.957 | 1.064 |
+| A | base `neural_ode` (seeds 0–2) | 1.307 | 0.957 | 1.064 |
 | A | + variant share (COVID) / + humidity (flu) | 1.492 | **0.923** | – |
 | A | + per-country vector (embedding 4) | **1.260** | 0.967 | **1.057** |
 | A | one model per country (seed 0 only; far worse) | 2.14 | 1.24 | 1.60 |
@@ -514,7 +514,7 @@ lower is better. All numbers from `reports/step6_dev/`.
 
 - **Done:** the final `neural_ode_tuned` is, for COVID, the per-country vector with a 52-week
   window; for flu, humidity with a 26-week window; for dengue, the per-country vector with a
-  104-week window; each the average of 3 seeds, other settings as Step 5. The COVID window choice
+  104-week window; each the average of 3 seeds, other settings as the base model. The COVID window choice
   (1.222 vs 1.224) is a tie decided by the rule. Configurations tried (distinct settings,
   seeds not counted): COVID 8, flu 8, dengue 7; single-seed training runs: 22, 22, 19. The
   variant input and per-country training were dropped; they are still run on all origins and
@@ -523,17 +523,17 @@ lower is better. All numbers from `reports/step6_dev/`.
   the seed spread, so the gain from tuning is expected to be small; the larger, more reliable
   changes are humidity (flu), the per-country vector and seed averaging.
 
-# Step 7 (cross-disease transfer) decisions
+# Cross-disease transfer decisions
 
 Scope from the plan's weeks 10–11: *leave one disease out, joint vs single-disease training,
 few-shot fine-tuning on dengue*; research question 2: can a model trained on some diseases
 forecast one it has never seen? Code: `physics_informed/cross_disease.py`, the `cross_disease`
 section of `configs/backtest.yaml` (models named `xd_*`), `GlobalJob.sources` in
-`evaluation/backtest.py`, tables in `evaluation/step7.py`. Runs write to `reports/step7` and
-`reports/step7_dev` (own common sets), so every Step 3–6 number is unchanged.
+`evaluation/backtest.py`, tables in `evaluation/cross_disease_results.py`. Runs write to `reports/cross_disease` and
+`reports/cross_disease_dev` (own common sets), so every number of the main backtest is unchanged.
 
 ## 2026-12-12 · One network for every disease: outputs that mean the same thing everywhere
-- **Done:** the Step 5/6 neural ODE has disease-specific learned layers (one state output per
+- **Done:** the single-disease neural ODE has disease-specific learned layers (one state output per
   compartment, one β output per transmission channel), so a COVID net cannot run dengue's
   two-channel host–mosquito model. The cross-disease model keeps the encoder and replaces those
   layers with two disease-agnostic outputs: g(t) = log(R(t) / R_flat), how much faster than
@@ -552,12 +552,12 @@ section of `configs/backtest.yaml` (models named `xd_*`), `GlobalJob.sources` in
 ## 2026-12-12 · A truly flat start for every disease (found on the dev check)
 - **Done:** the starting state puts the infected compartments (roles E and I) on the zero-growth
   eigenvector of their linearized dynamics at the prior's S and R, with the prior's total
-  infected mass; β is then set as in Step 5 (no change of weekly incidence after 4 weeks). With
+  infected mass; β is then set as in the base model (no change of weekly incidence after 4 weeks). With
   g = 0 and no offsets, weekly incidence now stays within 3% of flat at every horizon for all
   three diseases (test).
 - **Why:** the first COVID dev check scored the leave-one-out model at 2.94 (naive = 1). The
-  cause: dengue's Step 2 prior has no exposed or infectious hosts, so even the flat start jumped
-  +0.45 in log incidence in week 1 and only matched at week 4 (Step 5's criterion). The Step 5
+  cause: dengue's physics-fit prior has no exposed or infectious hosts, so even the flat start jumped
+  +0.45 in log incidence in week 1 and only matched at week 4 (the base model's criterion). The base
   model could cancel this with its per-compartment outputs; shared role offsets cannot (raising
   E or I raises the mosquito compartments too), so the jump leaked into every disease.
 
@@ -567,7 +567,7 @@ section of `configs/backtest.yaml` (models named `xd_*`), `GlobalJob.sources` in
   (9 for COVID and flu, BRA/COL/PER for dengue; country vectors off). Every gradient step uses a
   batch from one disease, diseases taking turns in random order, so each gets the same number of
   steps (flu has 5× more windows than dengue). Same loss, optimizer, step rule and 13/26-week
-  retraining blocks as Step 5; each model is the average of 3 seeds. The joint model gets a
+  retraining blocks as the base model; each model is the average of 3 seeds. The joint model gets a
   learned disease vector (size 4); a disease it was not trained on would get zero.
 - **Why:** the strict as-of rule applies to other diseases too: training on 2023 flu to forecast
   2016 dengue would use data nobody had at the time. Consequences, reported rather than avoided:
@@ -578,7 +578,7 @@ section of `configs/backtest.yaml` (models named `xd_*`), `GlobalJob.sources` in
 ## 2026-12-12 · Inputs: the case history only (dev choice)
 - **Done:** the first design read weather (temperature, specific humidity, rainfall: present for
   every country and physically relevant to both respiratory and mosquito-borne transmission). The
-  absolute and per-capita levels of Step 5 were left out from the start because their units
+  absolute and per-capita levels of the base model were left out from the start because their units
   differ by disease (reported cases, lab positives). On the dev periods three candidates were
   compared, each the 3-seed model, as single-disease and leave-one-out models; rule fixed before
   the run: keep the candidate with the lowest mean of the six dev relative MAEs.
@@ -588,7 +588,7 @@ section of `configs/backtest.yaml` (models named `xd_*`), `GlobalJob.sources` in
   | weather, 52-week window | 1.675 | 1.842 | 0.764 | 5.652 | 1.199 | 1.302 | 2.07 |
   | **case history only, 52 weeks** | 1.085 | 1.021 | 0.788 | 1.573 | 1.018 | 1.428 | **1.15** |
   | weather, 26-week window | 1.809 | 1.949 | 0.782 | 5.888 | 1.202 | 1.156 | 2.13 |
-  | Step 6 tuned neural ODE (reference) | 1.222 | | 0.798 | | 1.023 | | |
+  | tuned neural ODE (reference) | 1.222 | | 0.798 | | 1.023 | | |
 
   Flu cells here are only the 394 late-2014 cells where leave-one-out flu exists (it needs
   dengue data); on all 1,902 flu dev cells the single-disease models score 1.16 (weather) vs
@@ -597,7 +597,7 @@ section of `configs/backtest.yaml` (models named `xd_*`), `GlobalJob.sources` in
 - **Why:** weather made every model worse, even single-disease ones, and the leave-one-out
   models much worse: a mapping from weather to transmission learned on seasonal diseases
   (flu in winter, dengue in the rainy season) does not carry over, and without the disease's
-  identity the network cannot tell which mapping applies. Step 6 found humidity helps flu inside
+  identity the network cannot tell which mapping applies. The tuning found humidity helps flu inside
   the flu-only model, which kept the level inputs; this model has neither.
 
 ## 2026-12-12 · Few-shot: short history at every origin; recipe chosen on COVID, not dengue
@@ -623,21 +623,21 @@ section of `configs/backtest.yaml` (models named `xd_*`), `GlobalJob.sources` in
   likely reason fine-tuning hurts: 8 weeks give ~4 windows per country, all from one stretch of
   the curve, so the update fits the latest trend rather than the disease.
 
-# Step 8 (ablations) decisions
+# Ablations decisions
 
 Scope from the plan's week 12: *physics loss on/off, with/without inputs, number of countries,
 5 seeds, plots of the learned β(t)*; agreed additions: weather tested per disease, ensemble vs each
 model alone from existing forecasts, few-shot fine-tuning reported as a finding (not fixed).
 Code: the `ablation` section of `configs/backtest.yaml`, `kind` and `train_countries` on neural ODE
-variants, the job cache in `evaluation/backtest.py`, tables in `evaluation/step8.py`, figures in
-`physics_informed/step8_beta.py`. Runs write to `reports/step8` (own common sets).
+variants, the job cache in `evaluation/backtest.py`, tables in `evaluation/ablation_results.py`, figures in
+`physics_informed/ablation_beta.py`. Runs write to `reports/ablations` (own common sets).
 
-## 2026-12-12 · Every ablation is one change to the frozen Step 6 model, as configuration
+## 2026-12-12 · Every ablation is one change to the frozen tuned model, as configuration
 - **Done:** the reference (`full`) is each disease's `neural_ode_tuned` (COVID: country vector +
   52-week window; flu: humidity + 26 weeks; dengue: country vector + 104 weeks) trained from one
   seed. Each ablation changes one part and is expanded into single-seed variants
-  `neural_ode_ab_<name>_s<k>`. Nothing is tuned in Step 8: each comparison is decided by the test
-  period once, with the settings frozen in Step 6 on the dev period.
+  `neural_ode_ab_<name>_s<k>`. Nothing is tuned in the ablations: each comparison is decided by the test
+  period once, with the settings frozen by the tuning on the dev period.
 - **Why:** an ablation has to remove a part from the model that is actually reported, not from a
   re-tuned one, or the comparison mixes the part with the tuning. Configuration keeps every
   variant visible in one place and runnable through the same backtest.
@@ -647,8 +647,8 @@ variants, the job cache in `evaluation/backtest.py`, tables in `evaluation/step8
   network, then the disease's compartment ODE turns β into cases). So physics off (`kind:
   direct`) keeps the encoder (GRU, static inputs, country vector), the inputs, the loss and the
   training, and replaces β(t) + ODE with a two-layer head that outputs the 1–4 week log changes,
-  initialized at "no change" like the ODE's flat start (as Step 7's control). The PINN's
-  physics-loss weight is not ablated: the PINN is the reference model and far behind (Step 5).
+  initialized at "no change" like the ODE's flat start (as the cross-disease control). The PINN's
+  physics-loss weight is not ablated: the PINN is the reference model and far behind (see the physics-informed models).
 - **Why:** the plan's "physics loss on/off" assumes a PINN-style loss; for the main model the
   equivalent question is whether forcing forecasts through the ODE helps.
 
@@ -661,7 +661,7 @@ variants, the job cache in `evaluation/backtest.py`, tables in `evaluation/step8
   Country count: `c1` (each of BRA, COL, PER trained alone), `c3` (trained on those three; COVID
   and flu), `full` (all nine; for dengue the three are all its countries), all scored on the cells
   of BRA, COL and PER.
-- **Why:** Step 6 found humidity helps flu while Step 7 found weather hurt every disease in a
+- **Why:** the tuning found humidity helps flu while the cross-disease study found weather hurt every disease in a
   shared model, so weather needs a per-disease answer. The three countries are the ones every
   disease has, so the curve 1 → 3 → all is comparable across diseases.
 
@@ -670,19 +670,19 @@ variants, the job cache in `evaluation/backtest.py`, tables in `evaluation/step8
   minor ones, each compared with the full model of the same seeds on the same cells. Reported:
   every seed's test relative MAE; the ratio of seed-averaged relative MAEs (each cell's error
   averaged over seeds, i.e. the expected error of one randomly seeded net) with a 95%
-  moving-block bootstrap interval over origins (Step 7's); and how many seeds are worse than
+  moving-block bootstrap interval over origins (as for cross-disease transfer); and how many seeds are worse than
   their full twin.
-- **Why:** Step 6 measured seed spread of ~0.15 in COVID dev relative MAE, as large as many
+- **Why:** the tuning measured seed spread of ~0.15 in COVID dev relative MAE, as large as many
   effects; the interval covers the period sampled, the seed counts cover the training noise.
 
 ## 2026-12-12 · Ensemble ablation from saved forecasts; resumable runs
-- **Done:** ensemble vs each member uses the Step 6 forecasts in `reports/backtest` (not retrained).
+- **Done:** ensemble vs each member uses the tuned-model forecasts in `reports/backtest` (not retrained).
   One new comparison asks whether the ensemble's gain needs the physics: the 5-seed full model and
   the 5-seed no-physics model, each averaged (log scale over seeds) and then combined with
-  Chronos and TimesFM with equal weights. Every trained job is saved in `data/cache/step8_jobs`
-  under a hash of the job, its data and its settings as soon as it finishes; `make step8` skips
+  Chronos and TimesFM with equal weights. Every trained job is saved in `data/cache/ablation_jobs`
+  under a hash of the job, its data and its settings as soon as it finishes; `make ablations` skips
   saved jobs, so a stopped or slept run resumes.
-- **Why:** Step 7 lost hours to the Mac sleeping and a run that could not resume.
+- **Why:** the cross-disease runs lost hours to the Mac sleeping and a run that could not resume.
 
 ## 2026-12-12 · β(t) figures from the full model, 5 seeds
 - **Done:** the full model is trained at each disease's last training origin from 5 seeds; for
@@ -706,20 +706,21 @@ Raised in review on 2026-12-13, before the paper. Code: `evaluation/periods.py` 
 - **Found:** the dev period was defined by forecast origin (origin before `dev_end`), so the last
   dev origins' 2–4-week-ahead targets fell after `dev_end`. For COVID (weekly origins) 27
   location × target-week pairs (3 weeks × 9 countries) were scored in both periods. Checking the
-  rest of the protocol found a second, larger path: Step 7 models train on other diseases cut at
+  rest of the protocol found a second, larger path: cross-disease models train on other diseases cut at
   the origin, so the COVID dev runs (origins 2020–21) trained on flu weeks from 2015–21 and dengue
   weeks from 2017–21, both those diseases' test periods, and the dengue dev runs (2015–16)
-  trained on flu's 2015–16 test weeks. The input and few-shot choices of Step 7 were made on
+  trained on flu's 2015–16 test weeks. The input and few-shot choices of the cross-disease study were made on
   those runs.
 - **Done:** (1) a dev forecast now needs its origin before `dev_end` *and* its target week to
   have ended by it (`week_start + 7 days <= dev_end`); dev origins with later targets are a
   *boundary* used for nothing; test is unchanged (origins on or after `dev_end`). (2) A
   `--dev-only` run reads only weeks that ended by each disease's own `dev_end`, as inputs, as
   training data of other diseases and as targets (`periods.dev_panel`). (3) Every dev choice of
-  Steps 6 and 7 was re-made under these rules with the rule fixed at the time (Step 6: rescoring
-  the saved dev forecasts, since single-disease models read nothing after the origin; Step 7: a
-  new dev run, `make step7-dev-clean`, into `reports/step7_dev_clean`). Step 5's one design choice
-  (flat start) was a priori, and Step 8 chose nothing.
+  the tuning and the cross-disease study was re-made under these rules with the rule fixed at the
+  time (tuning: rescoring
+  the saved dev forecasts, since single-disease models read nothing after the origin; cross-disease: a
+  new dev run, `make cross-disease-dev-clean`, into `reports/cross_disease_dev_clean`). The base neural ODE's one design
+  choice (flat start) was a priori, and the ablations chose nothing.
 - **Why:** a setting chosen on cells that are also test cells, or on models that learned from
   test-period data, leaks test performance into the model, however slightly.
 
@@ -738,8 +739,8 @@ Raised in review on 2026-12-13, before the paper. Code: `evaluation/periods.py` 
   so a lag-0 test-only run reproduces the saved forecasts (`tests/unit/test_rigour.py`). The
   3-seed tuned model is rebuilt from seeds 0–2 of `neural_ode_ab_full` (matches the saved one to
   about 1e-6) and the ensembles from their members.
-- **Scope, for run cost:** Steps 6 and 8 at both lags (Step 8 physics on/off with 5 seeds at lag
-  1 and 3 at lag 2); Step 7 only the comparison raised in review, physics vs no physics on a
+- **Scope, for run cost:** the tuned model and the ablations at both lags (physics on/off with 5 seeds at
+  lag 1 and 3 at lag 2); for cross-disease transfer only the comparison raised in review, physics vs no physics on a
   disease the model never saw (`xd_lodo`, `xd_lodo_direct`), at both lags. The whole set took
   about 17 h wall-clock (`make lag-all`, resumable via `data/cache/lag_jobs`).
 - **Why:** withholding weeks captures publication delay, the larger effect for weekly
@@ -750,9 +751,9 @@ Raised in review on 2026-12-13, before the paper. Code: `evaluation/periods.py` 
 ## 2026-12-13 · Rigour results: no conclusion changes; two narrow at 2 weeks
 Full tables in `reports/rigour/RESULTS.md`. Relative MAE is against the naive forecast with the
 same lag; ratios with 95% block-bootstrap intervals.
-- **Boundary:** every Step 6 and Step 7 choice is the same under the new rule. On the strict test
+- **Boundary:** every tuning and cross-disease choice is the same under the new rule. On the strict test
   set without the 27 shared COVID weeks every headline ratio moves by at most 0.002 (transfer
-  ratio 1.086 → 1.087). The Step 7 COVID leave-one-out dev score rises from 1.02 to 1.60 once the
+  ratio 1.086 → 1.087). The cross-disease COVID leave-one-out dev score rises from 1.02 to 1.60 once the
   model no longer trains on flu and dengue test weeks, but the ranking of candidates is unchanged.
 - **Every model loses about the same to the delay:** against the lag-0 naive forecast, error
   grows by 25–29% at lag 1 and 48–52% at lag 2 for the naive forecast, and by 20–37% and
@@ -764,7 +765,7 @@ same lag; ratios with 95% block-bootstrap intervals.
 - **Tuned NODE vs single baselines:** unchanged in direction at lag 1 (COVID 0.95 vs Chronos,
   0.88 vs LightGBM; flu 1.08 vs Chronos). At lag 2 dengue's tuned NODE falls behind Chronos (1.15
   [1.01, 1.31], 1.05 at lag 0) and the COVID advantage over Chronos disappears (1.01).
-- **Physics off vs on (Step 8):** still no evidence that the ODE helps: 1.024, 0.988, 1.015 at
+- **Physics off vs on (ablations):** still no evidence that the ODE helps: 1.024, 0.988, 1.015 at
   lag 1 and 1.051, 0.977, 0.960 at lag 2, every interval including 1.
 - **Transfer to an unseen disease, physics vs no physics:** the ODE still transfers worse at both
   lags: COVID 1.104 and 1.243, flu 2.009 and 1.586, dengue 1.212 and 1.077 [0.93, 1.34].
@@ -772,7 +773,7 @@ same lag; ratios with 95% block-bootstrap intervals.
   holds for a one-week publication delay; at two weeks the ensemble gain is no longer clear and
   dengue's NODE loses its edge. Revisions are not tested (no vintages).
 
-# Early warning (rigour item 3)
+# Early warning (rigour check)
 
 Question from review: does a rise or fall of the learned β(t) warn of epidemic peaks and upturns
 earlier or better than simple case-trend signals, out of sample? Code:
@@ -781,11 +782,11 @@ earlier or better than simple case-trend signals, out of sample? Code:
 
 ## 2026-12-13 · β is read as the model reported it at the time
 - **Done:** for every disease, every retraining block of the backtest and seeds 0–2 of the full
-  Step 6 model (`neural_ode_ab_full_s{k}`), the network trained at the block's first origin is
+  tuned model (`neural_ode_ab_full_s{k}`), the network trained at the block's first origin is
   run at every Monday until the next block on the data as of that Monday, and records log β at
   day 3.5 (now) and day 31.5 (the model's expectation four weeks ahead), mean over channels and
   seeds (`reports/early_warning/beta_realtime.csv.gz`, 198 trained models).
-- **Why:** the β(t) figures of Step 8 come from one model trained on everything, i.e. with
+- **Why:** the β(t) figures of the ablations come from one model trained on everything, i.e. with
   hindsight. A warning signal has to be the one a forecaster would have seen that week.
 
 ## 2026-12-13 · Events, questions and the test fixed before any result
@@ -824,10 +825,10 @@ earlier or better than simple case-trend signals, out of sample? Code:
   peaks or upturns any better than the calendar, the weather and the recent case trend. The paper
   should present β(t) as an interpretable summary, not as an early-warning indicator.
 
-# Lockdown confounding (rigour item 5)
+# Lockdown confounding (rigour check)
 
 Question from review: the COVID model reads the stringency index, and removing it costs 12%
-(Step 8). Is that a lockdown effect, or is stringency a marker of the epidemic (governments
+(ablations). Is that a lockdown effect, or is stringency a marker of the epidemic (governments
 tighten when cases rise)? Code: `evaluation/lockdown.py` (`make lockdown` →
 `reports/lockdown/RESULTS.md`). COVID only, 2020-03 to 2022-12 (stringency coverage), nine
 countries.
@@ -838,7 +839,7 @@ countries.
   case level and vaccination), in levels and in changes (change of growth on change of
   stringency), each on all countries, without China (zero-COVID is a different regime) and
   from 2020-06 (after the first, synchronised lockdowns). A second outcome is the change of the
-  real-time β (item 3), which removes the effect of the case level through the model's state.
+  real-time β (early-warning check), which removes the effect of the case level through the model's state.
   Intervals: moving-block bootstrap over weeks (blocks of 8), keeping each week's cross-section
   together. *Weakness:* governments act on information the controls do not contain.
 - **Event study:** a tightening or loosening is a change of at least 15 points within 2 weeks
@@ -872,7 +873,7 @@ countries.
   which also raise growth); it is not a credible causal estimate.
 - The network: +0.016 log β per 10 points (seeds +0.011 to +0.021; 2020 +0.012, 2021 +0.014,
   2022 +0.022; lower β in only 11% of country-weeks). It has learned stringency as a marker of
-  rising transmission, which is also why removing it costs accuracy (Step 8): it is a useful
+  rising transmission, which is also why removing it costs accuracy (ablations): it is a useful
   forecasting input because it is a response to the epidemic.
 - **Conclusion:** with nine countries and weekly reported cases, the data cannot separate the
   effect of measures from the reasons they were taken. The best-controlled estimates are a 1–3%
@@ -885,16 +886,16 @@ countries.
   stringency index measures policy on paper, not compliance.
 
 
-# Generation-time-aware transfer (rigour item 4)
+# Generation-time-aware transfer (rigour check)
 
-Question from review: the Step 7 ODE transferred worse to an unseen disease than the same network
+Question from review: the cross-disease ODE transferred worse to an unseen disease than the same network
 without physics (COVID 1.086). Does giving the model each disease's generation time fix that?
 Code: `physics_informed/generation.py`, `generation_time` in `cross_disease` models
 (`configs/backtest.yaml`), `make gen-dev`, `make gen-test`, tables in
 `evaluation/generation_results.py` (`reports/generation/RESULTS.md`).
 
 ## 2026-12-14 · The network outputs weekly growth; each disease's ODE scales it by its generation time
-- **Found:** Step 7's shared output is g = log(R / R_flat). The same g means very different weekly
+- **Found:** the cross-disease model's shared output is g = log(R / R_flat). The same g means very different weekly
   growth for flu (a generation of days) and dengue (weeks, through the mosquito), so a network
   trained on two diseases outputs values that are the wrong size for the third.
 - **Done:** with `generation_time` set, the network's output is read as weekly growth r and
@@ -907,10 +908,10 @@ Code: `physics_informed/generation.py`, `generation_time` in `cross_disease` mod
   US household study 2024; dengue 16, Aldstadt et al. 2012). With the model source a constant
   output r gives every disease about r per week of growth (`tests/unit/test_generation.py`);
   with published values it does not, since the models' own dynamics differ from the published
-  intervals. Nothing else changes: same encoder, inputs, training, seeds; Step 7 models and
+  intervals. Nothing else changes: same encoder, inputs, training, seeds; the plain cross-disease models and
   their cache keys are untouched.
 - **Dev choice** (clean dev period, the rule of the rigour fixes): the source with the lower mean
-  leave-one-out score. Model 1.213 vs published 1.328 (Step 7 ODE 1.491, no physics 1.155), so
+  leave-one-out score. Model 1.213 vs published 1.328 (plain cross-disease ODE 1.491, no physics 1.155), so
   `model` was chosen and only it was run on the test period. On dev it helps COVID (1.60 → 1.04)
   and flu (1.54 → 1.09) a lot and hurts dengue (1.34 → 1.51).
 
@@ -918,7 +919,7 @@ Code: `physics_informed/generation.py`, `generation_time` in `cross_disease` mod
 Test period, the network never saw the disease (relative MAE vs naive; ratios with 95%
 block-bootstrap intervals, `reports/generation/RESULTS.md`):
 
-| disease | Step 7 ODE | + generation time | no physics | gen. time / Step 7 | gen. time / no physics |
+| disease | plain ODE | + generation time | no physics | gen. time / plain | gen. time / no physics |
 |---|---|---|---|---|---|
 | COVID | 1.305 | 1.123 | 1.202 | 0.860 [0.82, 0.95] | 0.934 [0.88, 1.12] |
 | flu | 1.722 | 1.432 | 0.969 | 0.831 [0.72, 0.99] | 1.477 [1.27, 1.69] |
@@ -931,12 +932,12 @@ block-bootstrap intervals, `reports/generation/RESULTS.md`):
 - Trained on the disease, it changes nothing (ratios 0.98–1.00), so the scaling costs nothing
   in-domain.
 - Few-shot dengue (pretrained on COVID and flu, used as is): 1.112 with generation time vs 1.005
-  for Step 7 at 8 weeks of history, 1.104 vs 0.998 at 26 weeks (ratio 1.11 [1.04, 1.18]); Chronos
+  for the plain ODE at 8 weeks of history, 1.104 vs 0.998 at 26 weeks (ratio 1.11 [1.04, 1.18]); Chronos
   stays best (0.91, 0.95).
 - Why dengue gets worse is a guess, not tested: dengue's generation time (36 days) multiplies the
   network's output five-fold, so growth patterns learned on the faster diseases are amplified to
   sizes dengue's seasonal curve rarely shows.
-- **Conclusion:** part of Step 7's transfer failure came from the diseases running on different
+- **Conclusion:** part of the cross-disease transfer failure came from the diseases running on different
   time scales, and putting the generation time into the ODE fixes that part for COVID and flu.
   It does not make the physics transfer better than the same network without physics, except
-  possibly for COVID. The Step 7 conclusion stands, with this as the stated attempt to fix it.
+  possibly for COVID. The cross-disease conclusion stands, with this as the stated attempt to fix it.

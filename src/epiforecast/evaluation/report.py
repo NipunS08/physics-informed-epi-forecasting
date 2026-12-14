@@ -30,14 +30,14 @@ MODEL_COLORS = {
     "neural_ode": "#1b1b1b",
     "pinn": "#a0522d",
     "pinn_extrap": "#d2a679",
-    # Step 6: the tuned neural ODE and the headline ensembles
+    # the tuned neural ODE and the headline ensembles
     "neural_ode_tuned": "#e7298a",
     "ens_fm": "#7fbf7b",
     "ens_node_fm": "#1f78b4",
 }
 MODEL_ORDER = list(MODEL_COLORS)
 EXAMPLE_MODELS = ["naive", "physics", "lightgbm", "chronos", "neural_ode"]  # example figure
-# Step 6 summary: cells reported for the weak spots found in Step 5
+# Tuned neural ODE summary: cells reported for the weak spots of the base neural ODE
 WEAK_SPOTS = (("covid", "growth"), ("flu", "peak"))
 
 
@@ -67,7 +67,7 @@ def _md_table(df: pd.DataFrame, cols: Sequence[str], headers: Sequence[str]) -> 
 
 
 def _model_rank(model: str) -> tuple[int, int, str]:
-    """Built-in models in MODEL_ORDER, then Step 6 variants, then ensembles (by name)."""
+    """Built-in models in MODEL_ORDER, then tuning variants, then ensembles (by name)."""
     if model in MODEL_ORDER and not model.startswith(("neural_ode_", "ens_")):
         return (0, MODEL_ORDER.index(model), "")
     return (2 if model.startswith("ens_") else 1, 0, model)
@@ -256,9 +256,9 @@ def _with_period(common: pd.DataFrame, cfg: BacktestConfig) -> pd.DataFrame:
     return with_period(common, cfg)
 
 
-def step6_tables(common: pd.DataFrame, cfg: BacktestConfig, levels: Sequence[float]) -> str:
+def tuning_tables(common: pd.DataFrame, cfg: BacktestConfig, levels: Sequence[float]) -> str:
     """Markdown: relative MAE of every model per disease on all origins and on the test
-    period (one row per model), then the same for the Step 5 weak spots (COVID growth, flu
+    period (one row per model), then the same for the base model's weak spots (COVID growth, flu
     peaks)."""
     c = _with_period(common, cfg)
     diseases = [d for d in cfg.diseases if d in set(c["disease"])]
@@ -310,7 +310,7 @@ def write_report(
 
     cov_cols = [f"cov_{n}" for n in names]
     cov_heads = [f"{n}% cov." for n in names]
-    lines = ["# Rolling-origin backtest (Steps 3 to 6)", ""]
+    lines = ["# Rolling-origin backtest", ""]
     if header:
         lines += [header, ""]
     lines += [
@@ -320,9 +320,9 @@ def write_report(
         "(a Monday). At each origin a model sees only weeks that ended before it "
         f"(`filter_as_of`, reporting lag {cfg.reporting_lag_weeks} weeks).",
         "- Models: `naive` (last observed value), `seasonal_naive` (same week last year; flu "
-        "and dengue), `physics` (the Step 2 model refitted at every origin on the last "
+        "and dengue), `physics` (the physics-only model refitted at every origin on the last "
         "12 (COVID) or 52 (flu, dengue) weeks, then run forward).",
-        "- Step 4 baselines, global per disease (one model for all its countries): `lightgbm`, "
+        "- Learned baselines, global per disease (one model for all its countries): `lightgbm`, "
         "`lstm` and `patchtst` are trained from scratch on log1p counts relative to the last "
         "observed value, on every country's as-of history at the first origin of each block of "
         f"{', '.join(f'{d} {dc.refit_weeks}' for d, dc in cfg.diseases.items())} weeks, with "
@@ -331,9 +331,9 @@ def write_report(
         f"`chronos` ({cfg.zero_shot.chronos_checkpoint}) and `timesfm` "
         f"({cfg.zero_shot.timesfm_checkpoint}) are pretrained foundation models used zero-shot "
         "(median forecast from up to "
-        f"{cfg.zero_shot.context_weeks} weeks of raw as-of counts). No Step 4 model uses "
+        f"{cfg.zero_shot.context_weeks} weeks of raw as-of counts). No learned baseline uses "
         "covariates.",
-        "- Step 5 physics-informed models: `neural_ode` (main model) is the disease's "
+        "- Physics-informed models: `neural_ode` (main model) is the disease's "
         "compartment ODE with beta(t) = NN(inputs), global per disease, retrained in the same "
         "blocks and trained through the ODE solver on the same loss; its inputs are the as-of "
         "case window, the disease's covariates up to the origin (COVID stringency and "
@@ -379,7 +379,7 @@ def write_report(
             "",
             "## Development and test periods (all horizons)",
             "",
-            "Step 5 and Step 6 settings were chosen on the development period only (origins "
+            "Neural ODE settings were chosen on the development period only (origins "
             "before "
             + ", ".join(
                 f"{d} {dc.dev_end}" for d, dc in cfg.diseases.items() if dc.dev_end is not None
@@ -391,17 +391,18 @@ def write_report(
     if any(m.startswith(("neural_ode_", "ens_")) for m in set(common["model"])):
         lines += [
             "",
-            "## Step 6 summary",
+            "## Tuned neural ODE summary",
             "",
-            "Every model, including the Step 6 neural ODE variants (`neural_ode_*`) and "
-            "ensembles (`ens_*`), on the same common set. See docs/decisions.md (Step 6) for "
-            "what each variant changes and how the final settings were chosen.",
+            "Every model, including the neural ODE tuning variants (`neural_ode_*`) and "
+            "ensembles (`ens_*`), on the same common set. See docs/decisions.md "
+            "(neural ODE tuning) for what each variant changes and how the final settings were "
+            "chosen.",
             "",
-            step6_tables(common, cfg, levels),
+            tuning_tables(common, cfg, levels),
         ]
         if (out_dir / "figures" / "beta_before_after.png").is_file():
             lines += [
-                "Learned transmission rate beta(t) of the Step 5 and the tuned neural ODE for "
+                "Learned transmission rate beta(t) of the base and the tuned neural ODE for "
                 "Brazil, week by week, from models trained at each disease's last training "
                 "origin (`make beta-figure`; seed 0 of the tuned model):",
                 "",

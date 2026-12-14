@@ -1,4 +1,4 @@
-"""Backtest settings (Step 3): `configs/backtest.yaml` as validated pydantic models."""
+"""Backtest settings: `configs/backtest.yaml` as validated pydantic models."""
 
 from __future__ import annotations
 
@@ -13,19 +13,19 @@ from epiforecast import paths
 from epiforecast.config.loader import ConfigError, _format_validation_error, _read_yaml
 from epiforecast.config.schema import _Strict
 
-# one location at a time (pinn, pinn_extrap: Step 5 reference, one fit per location and origin)
+# one location at a time (pinn, pinn_extrap: PINN reference, one fit per location and origin)
 LOCAL_MODELS: tuple[str, ...] = ("naive", "seasonal_naive", "physics", "pinn", "pinn_extrap")
-# trained on all locations (neural_ode: Step 5 main model)
+# trained on all locations (neural_ode: main model)
 TRAINED_MODELS: tuple[str, ...] = ("lightgbm", "lstm", "patchtst", "neural_ode")
 ZERO_SHOT_MODELS: tuple[str, ...] = ("chronos", "timesfm")  # pretrained, never trained here
 MODELS: tuple[str, ...] = LOCAL_MODELS + TRAINED_MODELS + ZERO_SHOT_MODELS
-# Step 6: variants of the neural ODE (per disease, ``ode_variants``) are named neural_ode_<x>;
+# Tuning: variants of the neural ODE (per disease, ``ode_variants``) are named neural_ode_<x>;
 # ensembles (``ensembles``) are combinations of saved forecasts, named ens_<x>.
 VARIANT_PREFIX = "neural_ode_"
 ENSEMBLE_PREFIX = "ens_"
-# Step 7: cross-disease models (``cross_disease.models``) are named xd_<x>
+# Cross-disease transfer: models (``cross_disease.models``) are named xd_<x>
 CROSS_PREFIX = "xd_"
-# Step 8: ablation variants (``ablation``), expanded into each disease's ode_variants
+# Ablations: ablation variants (``ablation``), expanded into each disease's ode_variants
 ABLATION_PREFIX = "neural_ode_ab_"
 
 
@@ -71,7 +71,7 @@ class PhaseConfig(_Strict):
 
 
 class LightGBMConfig(_Strict):
-    """One direct LightGBM model per horizon (Step 4)."""
+    """One direct LightGBM model per horizon (learned baselines)."""
 
     n_estimators: int = Field(default=300, ge=1)
     learning_rate: float = Field(default=0.05, gt=0)
@@ -111,8 +111,8 @@ class PatchTSTConfig(NetTraining):
 
 
 class NeuralODEConfig(NetTraining):
-    """Step 5 main model: the disease's compartment ODE with beta(t) = NN(inputs), trained
-    end to end through the ODE solver (torchdiffeq). The training loop is the Step 4 one."""
+    """Main model: the disease's compartment ODE with beta(t) = NN(inputs), trained
+    end to end through the ODE solver (torchdiffeq). The training loop is the learned baselines'."""
 
     hidden: int = Field(default=32, ge=2)
     solver: Literal["rk4", "euler", "midpoint", "dopri5"] = "rk4"
@@ -122,7 +122,7 @@ class NeuralODEConfig(NetTraining):
 
 
 class PINNConfig(_Strict):
-    """Step 5 reference: a physics-informed network fitted per location and origin on the
+    """PINN reference: a physics-informed network fitted per location and origin on the
     last `fit_weeks` (per disease). u(t) = NN(t) gives the compartments and beta(t); the loss is
     the data misfit plus `physics_weight` times the ODE residual at daily collocation points."""
 
@@ -135,17 +135,17 @@ class PINNConfig(_Strict):
 
 
 class ODEVariant(_Strict):
-    """Step 6: a neural ODE that differs from the disease's ``neural_ode`` in the fields set
+    """Tuning: a neural ODE that differs from the disease's ``neural_ode`` in the fields set
     here (None = as ``neural_ode``). Used for the input, global-vs-local and tuning
     comparisons; every variant is scored through the same backtest."""
 
     inputs: list[str] | None = None  # covariate columns (None = the disease's ode_inputs)
     calendar: bool | None = None  # None = the disease's ode_calendar
-    # 6b: one model per location (trained on that location's windows only) instead of one
+    # one model per location (trained on that location's windows only) instead of one
     # model for all locations; at least `per_location_min_samples` windows per location
     per_location: bool = False
     per_location_min_samples: int = Field(default=4, ge=1)
-    # 6b: a learned vector per location (size; 0 = none) added to the encoder's static inputs
+    # a learned vector per location (size; 0 = none) added to the encoder's static inputs
     location_embedding: int = Field(default=0, ge=0)
     context_weeks: int | None = Field(default=None, ge=4)
     hidden: int | None = Field(default=None, ge=2)
@@ -153,12 +153,12 @@ class ODEVariant(_Strict):
     epochs: int | None = Field(default=None, ge=1)
     weight_decay: float | None = Field(default=None, ge=0)
     seed: int | None = None
-    # 6d: average the predicted log changes of nets trained from seeds seed, seed+1, ...
+    # average the predicted log changes of nets trained from seeds seed, seed+1, ...
     n_seeds: int = Field(default=1, ge=1)
-    # Step 8: ``direct`` is the no-physics control: the same encoder and training, with a
+    # Ablations: ``direct`` is the no-physics control: the same encoder and training, with a
     # two-layer head that outputs the log changes instead of beta(t) and the ODE
     kind: Literal["ode", "direct"] = "ode"
-    # Step 8: train on (and forecast) only these countries (None = all the disease's countries)
+    # Ablations: train on (and forecast) only these countries (None = all the disease's countries)
     train_countries: list[str] | None = None
 
     def training(self, base: NeuralODEConfig) -> NeuralODEConfig:
@@ -171,7 +171,7 @@ class ODEVariant(_Strict):
 
 
 class FewShotConfig(_Strict):
-    """Step 7: the target disease's history is cut to its last `history_weeks` weeks before
+    """Cross-disease: the target disease's history is cut to its last `history_weeks` weeks before
     every origin, for training and for the forecast context ("the disease has only been
     recorded for this long"). A cross-disease model then adapts at every origin: ``train:
     others`` fine-tunes the model pretrained on the other diseases for `finetune_steps` steps
@@ -184,12 +184,12 @@ class FewShotConfig(_Strict):
 
 
 class CrossDiseaseModel(_Strict):
-    """Step 7: one cross-disease neural ODE (or a control). `train`: which diseases' as-of
-    histories it learns from: ``self`` (the target only), ``others`` (every other disease;
-    the target is never seen), ``all``. `kind`: ``ode`` (the shared physics model), ``direct``
-    (same encoder, a plain head instead of the ODE: the no-physics control), or ``chronos`` /
-    ``timesfm`` (zero-shot foundation model, used with `few_shot` as the short-history
-    reference). None fields take the ``cross_disease`` defaults."""
+    """Cross-disease: one neural ODE for several diseases (or a control). `train`: which diseases'
+    as-of histories it learns from: ``self`` (the target only), ``others`` (every other disease; the
+    target is never seen), ``all``. `kind`: ``ode`` (the shared physics model), ``direct`` (same
+    encoder, a plain head instead of the ODE: the no-physics control), or ``chronos`` / ``timesfm``
+    (zero-shot foundation model, used with `few_shot` as the short-history reference). None fields
+    take the ``cross_disease`` defaults."""
 
     kind: Literal["ode", "direct", "chronos", "timesfm"] = "ode"
     train: Literal["self", "others", "all"] = "self"
@@ -202,9 +202,9 @@ class CrossDiseaseModel(_Strict):
     n_seeds: int | None = Field(default=None, ge=1)
     seed: int | None = None
     few_shot: FewShotConfig | None = None
-    # rigour item 4: the network outputs weekly growth r and each disease's ODE gets
+    # generation-time check: the network outputs weekly growth r and each disease's ODE gets
     # log(R / R_flat) = T_d * r, T_d its generation time (physics_informed/generation.py) from
-    # its own compartment model (``model``) or published values (``literature``); None: Step 7
+    # its own compartment model (``model``) or published values (``literature``); None: plain output
     generation_time: Literal["model", "literature"] | None = None
 
     @model_validator(mode="after")
@@ -219,7 +219,7 @@ class CrossDiseaseModel(_Strict):
 
 
 class AblationVariant(_Strict):
-    """Step 8: one ablation, as a change to the base variant (`set`, the same for every
+    """Ablations: one ablation, as a change to the base variant (`set`, the same for every
     disease) plus per-disease changes (`per_disease`, applied after `set`). `seeds`: ``main``
     or ``minor`` (how many seeds, from ``AblationConfig.seeds``). `diseases`: where it runs
     (None = every disease)."""
@@ -231,7 +231,7 @@ class AblationVariant(_Strict):
 
 
 class AblationConfig(_Strict):
-    """Step 8 ablations of the Step 6 model. Every ablation is expanded, for each disease it
+    """Ablations of the tuned model. Every ablation is expanded, for each disease it
     runs for, into single-seed neural ODE variants named ``neural_ode_ab_<name>_s<k>``
     (k = 0..seeds-1): the disease's `base` variant with ``n_seeds: 1``, ``seed: k`` and the
     ablation's changes. ``full`` (no changes) is the reference every ablation is compared with."""
@@ -248,7 +248,7 @@ class AblationConfig(_Strict):
 
 
 class CrossDiseaseConfig(_Strict):
-    """Step 7 defaults shared by every cross-disease model. The inputs must exist for every
+    """Defaults shared by every cross-disease model. The inputs must exist for every
     disease and mean the same thing in each (weather), so one network can read any disease."""
 
     inputs: list[str] = Field(
@@ -258,7 +258,7 @@ class CrossDiseaseConfig(_Strict):
     context_weeks: int = Field(default=52, ge=4)
     n_seeds: int = Field(default=3, ge=1)
     max_log_multiplier: float = Field(default=3.0, gt=0)  # |log(R / R_flat)| bound
-    cache_dir: str | None = "data/cache/step7"  # pretrained nets reused across jobs
+    cache_dir: str | None = "data/cache/cross_disease"  # pretrained nets reused across jobs
     models: dict[str, CrossDiseaseModel] = Field(default_factory=dict)
 
     @model_validator(mode="after")
@@ -270,7 +270,7 @@ class CrossDiseaseConfig(_Strict):
 
 
 class EnsembleConfig(_Strict):
-    """Step 6c: a combination of the point forecasts of `members` (models of the same disease)
+    """Ensembles: a combination of the point forecasts of `members` (models of the same disease)
     on each (location, origin, horizon). ``equal``: arithmetic mean. ``inverse_error``: weights
     proportional to 1 / mean absolute log error of each member over target weeks observed in
     the `calibration_weeks` before the origin (same disease and horizon, all locations); equal
@@ -312,14 +312,14 @@ class DiseaseBacktest(_Strict):
     refit_weeks: int = Field(default=26, ge=1)  # trained models are retrained this often
     origins: OriginGrid
     models: list[str] = Field(min_length=1)
-    # Step 5 neural ODE inputs: covariate columns (None = the disease config's non-calendar
+    # Neural ODE inputs: covariate columns (None = the disease config's non-calendar
     # covariates) and whether beta may use the time of year of each forecast day.
     ode_inputs: list[str] | None = None
     ode_calendar: bool = True
-    # Step 5: origins before this date are the development period on which model settings
+    # Origins before this date are the development period on which model settings
     # were chosen; the report scores it separately from the (test) rest.
     dev_end: date | None = None
-    # Step 6 neural ODE variants (names start with neural_ode_); list a variant in `models` to
+    # Neural ODE tuning variants (names start with neural_ode_); list a variant in `models` to
     # run it in a full backtest, or pass it to ``--models`` (e.g. for dev-only tuning runs)
     ode_variants: dict[str, ODEVariant] = Field(default_factory=dict)
 
@@ -353,11 +353,11 @@ class BacktestConfig(_Strict):
     zero_shot: ZeroShotConfig = Field(default_factory=ZeroShotConfig)
     pinn: PINNConfig = Field(default_factory=PINNConfig)
     diseases: dict[str, DiseaseBacktest] = Field(min_length=1)
-    # Step 6c ensembles, computed for every disease that has all their members
+    # Ensembles, computed for every disease that has all their members
     ensembles: dict[str, EnsembleConfig] = Field(default_factory=dict)
-    # Step 7 cross-disease models; run them with --models (they are not in `models` lists)
+    # Cross-disease models; run them with --models (they are not in `models` lists)
     cross_disease: CrossDiseaseConfig = Field(default_factory=CrossDiseaseConfig)
-    # Step 8 ablations (expanded into ode_variants); run them with --models
+    # Ablations (expanded into ode_variants); run them with --models
     ablation: AblationConfig = Field(default_factory=AblationConfig)
 
     @model_validator(mode="after")
@@ -401,11 +401,11 @@ class BacktestConfig(_Strict):
         return self
 
     def known_models(self, disease: str) -> tuple[str, ...]:
-        """Every model name a backtest of `disease` can run (built-in, variants, Step 7)."""
+        """Every model name a backtest of `disease` can run (built-in, variants, cross-disease)."""
         return MODELS + tuple(self.diseases[disease].ode_variants) + self.cross_models(disease)
 
     def cross_models(self, disease: str) -> tuple[str, ...]:
-        """Step 7 models that run for target `disease`."""
+        """Cross-disease models that run for target `disease`."""
         return tuple(
             m
             for m, mc in self.cross_disease.models.items()

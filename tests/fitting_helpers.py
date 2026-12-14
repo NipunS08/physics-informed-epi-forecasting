@@ -1,4 +1,4 @@
-"""Synthetic data for the Step 2 fitting tests: simulate a disease model with known
+"""Synthetic data for the physics-baseline fitting tests: simulate a disease model with known
 parameters, add seeded Poisson noise, and wrap the result in the standard panel format."""
 
 from __future__ import annotations

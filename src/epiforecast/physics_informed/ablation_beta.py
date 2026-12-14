@@ -1,6 +1,6 @@
-"""Step 8 figures: the transmission rate beta(t) the full neural ODE learned, per country.
+"""Ablation figures: the transmission rate beta(t) the full neural ODE learned, per country.
 
-For each disease, the Step 8 full model (``neural_ode_ab_full_s<k>``, the Step 6 tuned settings
+For each disease, the full ablation model (``neural_ode_ab_full_s<k>``, the tuned settings
 with one seed) is trained exactly as in the backtest at the first origin of the last refit
 block, once per seed, on every country's as-of history. Then each country's windows (one per
 week of its history) go through each net, and the beta the net uses in the middle of that
@@ -14,9 +14,10 @@ Annotations come from the data the model reads, never from hindsight labels:
 - flu and dengue: the country's usual season shaded, i.e. the weeks of the year whose average
   log incidence (before the training origin) is in the country's top third.
 
-Run: ``python -m epiforecast.physics_informed.step8_beta`` (``make step8-beta``). Per-seed
-betas are cached in ``data/cache/step8_beta``; outputs ``reports/step8/beta_weekly.csv.gz`` and
-``reports/step8/figures/beta_<disease>.png`` and ``beta_key.png``.
+Run: ``python -m epiforecast.physics_informed.ablation_beta`` (``make ablation-beta``). Per-seed
+betas are cached in ``data/cache/ablation_beta``; outputs
+``reports/ablations/beta_weekly.csv.gz`` and
+``reports/ablations/figures/beta_<disease>.png`` and ``beta_key.png``.
 """
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ from epiforecast.fitting.config import load_fitting_config
 
 KEY_PICKS = (("covid", "BRA"), ("flu", "USA"), ("dengue", "BRA"))
 STRICT = 60.0  # stringency index shaded at or above this
-CACHE = Path("data/cache/step8_beta")
+CACHE = Path("data/cache/ablation_beta")
 
 
 def training_cutoff(cfg: BacktestConfig, disease: str) -> pd.Timestamp:
@@ -278,7 +279,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--seeds", type=int, default=None, help="default: the main ablation seeds")
     p.add_argument("--workers", type=int, default=8)
-    p.add_argument("--out", type=Path, default=Path("reports/step8"))
+    p.add_argument("--out", type=Path, default=Path("reports/ablations"))
     args = p.parse_args(argv)
     cfg = load_backtest_config()
     seeds = args.seeds or cfg.ablation.seeds["main"]

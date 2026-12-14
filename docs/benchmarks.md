@@ -1,4 +1,4 @@
-# Benchmarks (Step 1 baselines)
+# Benchmarks (setup baselines)
 
 Machine: Apple M5 laptop, macOS 26.6.2 (arm64), Python 3.11.18, NumPy/SciPy/pandas from `uv.lock`,
 torch CPU. Measured 2026-12-11.

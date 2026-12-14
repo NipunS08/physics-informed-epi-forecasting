@@ -76,7 +76,7 @@ def make_seasonal(cfg: TransmissionConfig) -> TransmissionFunction:
 
 @register_transmission("neural", roles=("beta",))
 def make_neural(cfg: TransmissionConfig) -> TransmissionFunction:
-    """Step 5: beta(t) supplied at run time. ``params[<beta>]`` is a callable t -> beta(t)
+    """Neural: beta(t) supplied at run time. ``params[<beta>]`` is a callable t -> beta(t)
     (e.g. a network output, one value per batch row), or a number for a constant."""
     p = cfg.params["beta"]
 

@@ -22,7 +22,7 @@ Re-verify licenses before the paper and before publishing any processed data.
   India's `stringency_index` ends 2022-12-31; later weeks are NaN (never filled). USA weekly cases
   are about 52% missing in the 2026-12-11 snapshot because reporting stopped.
 - **FluNet.** Counts depend on testing volume, which rose sharply after 2020 (risk R-5). The
-  `denominator` column keeps specimens tested so Step 2 can model positivity. A few country-weeks
+  `denominator` column keeps specimens tested so the physics fits can model positivity. A few country-weeks
   report more positives than tests; their denominator is set to NaN and counted
   (`denominator_below_target`, see `docs/decisions.md`). Default target: all origin sources
   summed (Q-4); `loader_options.origin_sources: [SENTINEL]` gives a sentinel-only series.
@@ -32,15 +32,15 @@ Re-verify licenses before the paper and before publishing any processed data.
 - **FluView.** Excluded from the default build (Q-5). Enable it with
   `loader_options.extra_sources: [fluview]` in `flu.yaml`; rows go under `disease = flu_ili` to
   avoid key collisions with FluNet USA. Delphi also serves historical vintages via the `issues=`
-  and `lag=` parameters, which a future Step 3 could use for truly real-time backtests.
+  and `lag=` parameters, which a future backtest could use for truly real-time backtests.
 - **Open-Meteo.** Requests are weighted by size: one 2010–present daily request for two variables
   counts as roughly 85 calls against a 600-per-minute limit. The cache honours `Retry-After`, so a
   first full fetch (45 points) takes about 5 minutes. The archive lags real time by several days;
   weeks past its end are NaN.
 
-## Known publication lags (for Step 3)
+## Known publication lags (for the backtest)
 
-Covariates are stored by the week they describe, not the week they were published. Step 3 must
+Covariates are stored by the week they describe, not the week they were published. The backtest must
 add lag rules before using them in a backtest:
 - Weather (ERA5 archive): about 5 days behind real time.
 - OWID vaccination and stringency: reported with variable delays; stringency stopped at the end of 2022 for several countries.

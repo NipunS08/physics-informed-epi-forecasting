@@ -1,10 +1,11 @@
-"""Tables for rigour item 4, generation-time-aware cross-disease transfer
+"""Tables for the generation-time check, generation-time-aware cross-disease transfer
 (docs/decisions.md "Generation-time-aware transfer"): the dev choice between model-implied and
-published generation times, then the test comparison of the chosen source with the Step 7
+published generation times, then the test comparison of the chosen source with the plain
 models, zero-shot (a disease never seen) and few-shot (dengue with 8 or 26 weeks of history).
 
 Reads ``reports/generation_dev`` (``make gen-dev``), ``reports/generation`` (``make gen-test``)
-and, for the few-shot references, ``reports/step7``; writes ``reports/generation/RESULTS.md``.
+and, for the few-shot references, ``reports/cross_disease``; writes
+``reports/generation/RESULTS.md``.
 
     uv run python -m epiforecast.evaluation.generation_results
 """
@@ -18,8 +19,14 @@ import pandas as pd
 
 from epiforecast import paths
 from epiforecast.evaluation.config import load_backtest_config
+from epiforecast.evaluation.cross_disease_results import (
+    BLOCK_ORIGINS,
+    _fmt,
+    _table,
+    bootstrap_ratio,
+    rel_mae,
+)
 from epiforecast.evaluation.rigour import DISEASES, dev_cells, read, test_cells, wide
-from epiforecast.evaluation.step7 import BLOCK_ORIGINS, _fmt, _table, bootstrap_ratio, rel_mae
 from epiforecast.physics_informed.generation import generation_weeks
 
 REPORTS = paths.REPO_ROOT / "reports"
@@ -33,10 +40,10 @@ DEV_MODELS = (
     "xd_lodo_direct",
 )
 LABELS = {
-    "xd_single": "Step 7 ODE, trained on the disease",
+    "xd_single": "plain ODE, trained on the disease",
     "xd_single_gtm": "+ generation time (model), trained on the disease",
     "xd_single_gtl": "+ generation time (published), trained on the disease",
-    "xd_lodo": "Step 7 ODE, never saw the disease",
+    "xd_lodo": "plain ODE, never saw the disease",
     "xd_lodo_gtm": "+ generation time (model), never saw the disease",
     "xd_lodo_gtl": "+ generation time (published), never saw the disease",
     "xd_lodo_direct": "no physics, never saw the disease",
@@ -68,16 +75,16 @@ def dev_table(fc: pd.DataFrame) -> tuple[list[str], str]:
     return _table(rows, ["model", *DISEASES, "mean"]), choice
 
 
-def test_tables(fc: pd.DataFrame, step7: pd.DataFrame, suffix: str, draws: int) -> list[str]:
+def test_tables(fc: pd.DataFrame, xd: pd.DataFrame, suffix: str, draws: int) -> list[str]:
     cfg = load_backtest_config()
     gs, gl = f"xd_single_gt{suffix}", f"xd_lodo_gt{suffix}"
     rel_rows, ratio_rows = [], []
     models = ["xd_single", gs, "xd_lodo", gl, "xd_lodo_direct"]
     pairs = (
-        ("generation time / Step 7, never saw it", gl, "xd_lodo"),
+        ("generation time / plain ODE, never saw it", gl, "xd_lodo"),
         ("generation time / no physics, never saw it", gl, "xd_lodo_direct"),
-        ("Step 7 / no physics, never saw it (as Step 7)", "xd_lodo", "xd_lodo_direct"),
-        ("generation time / Step 7, trained on it", gs, "xd_single"),
+        ("plain ODE / no physics, never saw it", "xd_lodo", "xd_lodo_direct"),
+        ("generation time / plain ODE, trained on it", gs, "xd_single"),
         ("never saw it / trained on it, generation time", gl, gs),
     )
     ratios: dict[str, list[str]] = {p[0]: [] for p in pairs}
@@ -92,8 +99,8 @@ def test_tables(fc: pd.DataFrame, step7: pd.DataFrame, suffix: str, draws: int) 
     lines += ["", "Ratios (95% block-bootstrap intervals; < 1: the first is better):", ""]
     lines += _table(ratio_rows, ["comparison", *DISEASES])
 
-    # few-shot, dengue: generation-time model as is vs Step 7's, with Step 7's references
-    few = pd.concat([fc, step7[step7["model"].str.match(r"xd_few\d+_(chronos|scratch)$")]])
+    # few-shot, dengue: generation-time model as is vs the plain one, plus references
+    few = pd.concat([fc, xd[xd["model"].str.match(r"xd_few\d+_(chronos|scratch)$")]])
     few_rows = []
     for h in (8, 26):
         ms = [f"xd_few{h}_zero", f"xd_few{h}_zero_gt{suffix}", f"xd_few{h}_chronos"]
@@ -108,11 +115,11 @@ def test_tables(fc: pd.DataFrame, step7: pd.DataFrame, suffix: str, draws: int) 
         few_rows,
         [
             "weeks of dengue history",
-            "Step 7 ODE",
+            "plain ODE",
             "+ generation time",
             "Chronos",
             "from scratch",
-            "generation time / Step 7",
+            "generation time / plain ODE",
             "cells",
         ],
     )
@@ -137,8 +144,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     path = REPORTS / "generation/forecasts.csv.gz"
     if path.is_file():
         lines += ["## Test period", ""]
-        step7 = read(REPORTS / "step7/forecasts.csv.gz")
-        lines += test_tables(read(path), step7, suffix, args.draws)
+        xd = read(REPORTS / "cross_disease/forecasts.csv.gz")
+        lines += test_tables(read(path), xd, suffix, args.draws)
     out = REPORTS / "generation/RESULTS.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n")

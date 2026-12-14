@@ -1,6 +1,7 @@
-"""Step 7: the cross-disease neural ODE (shared outputs, mixed-disease training), leave-one-
-disease-out jobs, few-shot adaptation, and their leakage rules (no week after the origin from
-ANY disease; a left-out disease never trains the model; few-shot sees only its short history)."""
+"""Cross-disease transfer: the shared neural ODE (shared outputs, mixed-disease training),
+leave-one- disease-out jobs, few-shot adaptation, and their leakage rules (no week after the origin
+from ANY disease; a left-out disease never trains the model; few-shot sees only its short
+history)."""
 
 from __future__ import annotations
 
@@ -414,8 +415,8 @@ def test_training_windows_of_one_disease(panel: pd.DataFrame) -> None:
     assert len(one) > 0 and one.z is not None and one.z.shape[-1] == 3
 
 
-def test_step7_tables_rel_mae_and_bootstrap() -> None:
-    from epiforecast.evaluation import step7
+def test_cross_disease_tables_rel_mae_and_bootstrap() -> None:
+    from epiforecast.evaluation import cross_disease_results
 
     rng = np.random.default_rng(0)
     rows = []
@@ -435,11 +436,11 @@ def test_step7_tables_rel_mae_and_bootstrap() -> None:
                 )
     fc = pd.DataFrame(rows)
     fc.loc[(fc["model"] == "c") & (fc["origin"] == origins[0]), "abs_err"] = np.nan
-    c = step7.common(fc.dropna(), "covid", ["a", "c"])
+    c = cross_disease_results.common(fc.dropna(), "covid", ["a", "c"])
     assert c["origin"].min() == origins[1]  # the cell c lacks is dropped for every model
-    w = step7._wide(step7.common(fc, "covid", ["a", "b"]))
-    assert 0.3 < step7.rel_mae(w, "a") < 0.7
-    p, lo, hi = step7.bootstrap_ratio(w, "a", "a", block=4, draws=50)
+    w = cross_disease_results._wide(cross_disease_results.common(fc, "covid", ["a", "b"]))
+    assert 0.3 < cross_disease_results.rel_mae(w, "a") < 0.7
+    p, lo, hi = cross_disease_results.bootstrap_ratio(w, "a", "a", block=4, draws=50)
     assert p == pytest.approx(1.0) and lo == pytest.approx(1.0) and hi == pytest.approx(1.0)
-    p, lo, hi = step7.bootstrap_ratio(w, "a", "b", block=4, draws=200)
+    p, lo, hi = cross_disease_results.bootstrap_ratio(w, "a", "b", block=4, draws=200)
     assert lo < p < hi

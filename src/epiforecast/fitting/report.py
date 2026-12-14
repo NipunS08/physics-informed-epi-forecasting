@@ -1,4 +1,4 @@
-"""Markdown report and figures for the Step 2 physics-only fits (matplotlib imported lazily)."""
+"""Markdown report and figures for the physics-only fits (matplotlib imported lazily)."""
 
 from __future__ import annotations
 
@@ -120,7 +120,7 @@ def write_report(
     header: str = "",
 ) -> Path:
     fig_dir = fig_dir or out_md.parent / "figures"
-    lines = ["# Step 2: physics-only fits", ""]
+    lines = ["# Physics-only fits", ""]
     if header:
         lines += [header, ""]
     summ = summary_by_disease(table)

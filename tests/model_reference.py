@@ -33,7 +33,7 @@ def flu_ref(t: float, y: np.ndarray, p: dict[str, float]) -> np.ndarray:
     s, i, r, _c = y
     n = s + i + r
     inf = seasonal(p["beta0"], p["beta1"], p["phi"], t) * s * i / n
-    imp = p["iota"] * s  # importation (Step 2); not counted in C
+    imp = p["iota"] * s  # importation (physics baselines); not counted in C
     return np.array(
         [
             -inf - imp + p["omega"] * r,

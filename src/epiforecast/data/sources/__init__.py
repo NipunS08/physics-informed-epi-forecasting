@@ -81,7 +81,7 @@ def finalize_observations(
     target_name: str,
     report: DropReport,
 ) -> pd.DataFrame:
-    """Shared post-processing for observation loaders (§1.10 steps 1-6).
+    """Shared post-processing for observation loaders (§1.10 of the setup guide).
 
     `df` has columns location, week_start, target and optionally denominator and quality_flag
     (only 'ok' or 'source_gap'), one row per (location, week_start)."""

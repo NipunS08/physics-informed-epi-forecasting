@@ -15,7 +15,7 @@ here (T-LEAK-3): the model's covariate windows carry the last earlier value forw
 Leakage: sequences are uploaded weeks after collection, and the cached file is today's vintage
 (late uploads included). A period's value is therefore placed on the week starting
 ``PUBLICATION_LAG_WEEKS`` weeks after the period ended, so the backtest's as-of cut only lets
-an origin see it from then on (docs/decisions.md, Step 6).
+an origin see it from then on (docs/decisions.md, "Neural ODE tuning").
 """
 
 from __future__ import annotations

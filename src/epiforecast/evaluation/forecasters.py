@@ -79,7 +79,7 @@ class SeasonalNaive:
 
 @dataclass(frozen=True)
 class Physics:
-    """Step 2 physics-only model refitted at every origin on the last `fit_weeks` complete
+    """Physics-only baseline refitted at every origin on the last `fit_weeks` complete
     weeks it may see, then run forward to the target weeks (``fitting.fit.forecast``)."""
 
     problem: FitProblem

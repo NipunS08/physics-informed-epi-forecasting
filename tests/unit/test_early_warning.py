@@ -1,4 +1,4 @@
-"""Early-warning analysis (rigour item 3): events, AUC, and no look-ahead in signals or fits."""
+"""Early-warning analysis (rigour check): events, AUC, and no look-ahead in signals or fits."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Step 3 backtest: leakage, forecasters, intervals, MASE, phases, report (T-EVAL-*)."""
+"""Backtest: leakage, forecasters, intervals, MASE, phases, report (T-EVAL-*)."""
 
 from __future__ import annotations
 

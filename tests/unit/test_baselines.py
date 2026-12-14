@@ -1,4 +1,4 @@
-"""Step 4 baselines: input windows, global jobs, leakage (T-EVAL-1/2 for models that see every
+"""Learned baselines: input windows, global jobs, leakage (T-EVAL-1/2 for models that see every
 location), zero-shot step alignment, and the trained models end to end (T-BASE-*)."""
 
 from __future__ import annotations

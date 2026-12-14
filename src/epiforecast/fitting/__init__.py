@@ -1,4 +1,4 @@
-"""Step 2 physics baselines: fit each disease's compartment model to weekly data with
+"""Physics baselines: fit each disease's compartment model to weekly data with
 scipy's solve_ivp + least_squares, through a reporting-rate observation model."""
 
 from epiforecast.fitting.config import FittingConfig, load_fitting_config

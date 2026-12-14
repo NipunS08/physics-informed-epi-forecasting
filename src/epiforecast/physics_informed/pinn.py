@@ -1,7 +1,7 @@
-"""Step 5 reference: a physics-informed neural network (PINN), fitted per location and origin.
+"""PINN reference: a physics-informed neural network (PINN), fitted per location and origin.
 
 On the last `fit_weeks` complete weeks before an origin, one small network u(t) = NN(t) gives
-the compartment fractions (softmax per group, centred on the Step 2 prior state) and beta(t) of
+the compartment fractions (softmax per group, centred on the physics-fit prior state) and beta(t) of
 every transmission channel (within the config bounds); the reporting rate rho is a free scalar.
 The loss is
 

@@ -1,4 +1,4 @@
-"""What the Step 5 models take from a disease config: the compartment model with every
+"""What the physics-informed models take from a disease config: the compartment model with every
 transmission channel switched to ``kind: neural`` (beta supplied at run time), the fixed values
 of the other parameters, the beta bounds, and a prior initial state."""
 
@@ -98,7 +98,7 @@ def _flat_scale(
 
 
 def ode_spec(cfg: DiseaseConfig, seeds: Mapping[str, SeedConfig] | None = None) -> ODESpec:
-    """`seeds`: the disease's Step 2 ``initial_state`` (fitting.yaml); their init values give
+    """`seeds`: the disease's physics-fit ``initial_state`` (fitting.yaml); their init values give
     the prior state. Without them every non-fill compartment starts at the floor."""
     channels = {ch: _base_beta(tc) for ch, tc in cfg.model.transmission.items()}
     neural = {

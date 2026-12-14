@@ -1,4 +1,4 @@
-"""Residual functions for least_squares (Step 2 open decision: loss function).
+"""Residual functions for least_squares (open decision of the physics baselines: loss function).
 
 All take predicted and observed weekly counts (same shape, no NaN) and return residuals
 whose sum of squares is the loss. Weekly counts span 0 to 10^6, so raw squared error would

@@ -1,6 +1,6 @@
 """Figure of the transmission rate beta(t) that trained neural ODEs assign to each week.
 
-For each disease, every compared model (e.g. the Step 5 ``neural_ode`` and the Step 6
+For each disease, every compared model (e.g. the base ``neural_ode`` and the
 ``neural_ode_tuned``) is trained exactly as in the backtest at one training origin (the first
 origin of the last refit block), on every location's as-of history. Then, for one location,
 each of its windows (one per week of its history) goes through the model and the beta the model

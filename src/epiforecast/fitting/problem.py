@@ -1,4 +1,4 @@
-"""The fitting problem: model + observation model + fitted initial state (Step 2).
+"""The fitting problem: model + observation model + fitted initial state.
 
 Observation model (replaces the legacy notebook's SIR arithmetic, audit L6/L7/L11):
 

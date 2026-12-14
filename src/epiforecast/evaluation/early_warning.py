@@ -1,4 +1,4 @@
-"""Early-warning test (rigour item 3, docs/decisions.md "Early warning"): does the learned
+"""Early-warning test (a rigour check, docs/decisions.md "Early warning"): does the learned
 beta(t), read in real time, warn of epidemic peaks and upturns earlier or better than simple
 case-trend signals?
 
@@ -50,7 +50,7 @@ from scipy.stats import rankdata
 from epiforecast import paths
 from epiforecast.data.panel import read_observations
 from epiforecast.evaluation.config import BacktestConfig, load_backtest_config
-from epiforecast.evaluation.step7 import _fmt, _table
+from epiforecast.evaluation.cross_disease_results import _fmt, _table
 
 WEEK = pd.Timedelta(days=7)
 CASE = ["g1", "g2", "g4", "acc", "lvl"]
@@ -311,7 +311,7 @@ def lead_times(pred: pd.DataFrame, rows: pd.DataFrame) -> tuple[float, float, in
 
 
 def beta_peak_lag(rows: pd.DataFrame, cfg: BacktestConfig) -> list[str]:
-    """Real-time version of Step 8's flu observation: for each test-period peak, weeks between
+    """Real-time version of the ablations' flu observation: for each test-period peak, weeks between
     the highest real-time beta in the 16 weeks before it and the peak."""
     out = []
     for d in rows["disease"].unique():

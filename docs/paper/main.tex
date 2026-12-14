@@ -1,0 +1,528 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage{microtype}
+
+\newcommand{\relmae}{\mathrm{relMAE}}
+
+\title{Does Epidemic Physics Help a Neural Forecaster?\\
+\large A Retrospective Backtest of Neural ODEs for COVID-19, Influenza and Dengue}
+\author{Nipun Saxena}
+\date{Draft, December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We ask two questions about physics-informed deep learning for epidemic forecasting: does forcing a
+neural network's forecasts through a compartmental model make them more accurate, and can a model
+trained on some diseases forecast one it has never seen? We build one disease-agnostic framework in
+which each disease's compartmental model (SEIRS for COVID-19, seasonal SIRS for influenza, a
+host--vector SEIR--SEI model for dengue) is defined in configuration, and a neural network supplies
+the time-varying transmission rate $\beta(t)$ from recent cases and covariates. The model is trained
+end to end through the ODE solver and scored in a leakage-checked retrospective backtest of 1--4 week
+forecasts across nine countries, against classical, learned and zero-shot foundation-model baselines,
+with settings chosen on a development period only. The neural ODE reduces relative mean absolute
+error against a naive forecast to 0.76 (COVID-19), 0.78 (influenza) and 0.72 (dengue) on the test
+period, 42--62\% below the same compartmental models refitted at every origin. It is the best or
+tied-best model trained on this data, close to the Chronos and TimesFM foundation models, and adding
+it to an ensemble with them lowers error by about 3\%. Ablations show the accuracy does not come
+from the physics: replacing the ODE with a plain output head on the same network changes error by
+0--2\% with every interval including no change, while the data inputs matter (weather for influenza,
+policy stringency and multi-country training for COVID-19). Cross-disease transfer fails: a model
+that never saw the target disease is 16--119\% worse than one trained on it, and worse than the same
+network without physics; scaling the network's output by each disease's generation time repairs part
+of this for COVID-19 and influenza but not for dengue. The physics' value is an interpretable
+$\beta(t)$ that is stable across seeds and tracks known events (the Omicron wave, influenza and
+dengue seasons). We show it is not an early-warning signal beyond season and recent trend, and that
+its link to lockdown stringency reflects governments responding to epidemics, not a measured policy
+effect. Conclusions hold with a simulated one-week reporting delay and weaken at two weeks.
+\end{abstract}
+
+\section{Introduction}
+
+Mechanistic compartmental models \citep{kermack1927} describe how infections move through a
+population with a handful of interpretable parameters, but a model with constant parameters cannot
+follow the changes in behaviour, policy, immunity, variants and weather that drive real epidemic
+curves. Flexible statistical and deep learning forecasters follow those changes but say nothing about
+transmission. Physics-informed machine learning promises both: a network learns the parts that are
+hard to specify, and the mechanistic structure keeps the forecast epidemiologically plausible and
+readable \citep{raissi2019pinn,chen2018neural,kharazmi2021,rodriguez2023einns}.
+
+Whether the structure actually improves forecasts is an empirical question that is rarely isolated.
+A physics-informed model usually differs from its comparators in many ways at once (inputs,
+training data, architecture, tuning effort), so an accuracy gain cannot be attributed to the physics.
+This paper isolates it. We keep everything about the network fixed and switch only the
+compartmental ODE on and off, under one evaluation protocol for three diseases with very different
+dynamics. We also ask whether a shared mechanistic structure lets a model transfer to a disease it
+was not trained on, which is the setting where built-in epidemiology should help most.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item A disease-agnostic neural ODE in which every disease is a configuration file and a network
+        supplies $\beta(t)$; one code path serves COVID-19, influenza and dengue (Section~\ref{sec:methods}).
+  \item A leakage-checked retrospective backtest with a development/test split fixed before tuning,
+        conformal intervals, simulated reporting delays and an audit of the split boundary
+        (Section~\ref{sec:eval}).
+  \item Evidence that the neural ODE is competitive (best or tied-best model trained on the data,
+        near the foundation models, useful in an ensemble) but that the physics itself adds no
+        accuracy; the gains come from the data inputs (Sections~\ref{sec:accuracy}--\ref{sec:ablations}).
+  \item Negative results on cross-disease transfer, on $\beta(t)$ as an early-warning signal and on
+        reading the learned stringency effect as a lockdown effect, each tested prospectively or
+        with designs fixed before results (Sections~\ref{sec:transfer}--\ref{sec:beta}).
+\end{enumerate}
+
+\section{Related work}
+
+\paragraph{Mechanistic and statistical epidemic forecasting.}
+Compartmental models with time-varying transmission are the standard mechanistic tool, and
+time-varying reproduction numbers are routinely estimated from case data \citep{cori2013rt}.
+Collaborative forecasting efforts for influenza \citep{reich2019flu} and COVID-19
+\citep{cramer2022hub} found that ensembles of diverse models are more reliable than any single one,
+and that mechanistic models are not systematically more accurate than statistical ones.
+
+\paragraph{Physics-informed learning.}
+Physics-informed neural networks (PINNs) add the residual of a differential equation to the training
+loss \citep{raissi2019pinn} and have been used to identify epidemic parameters \citep{kharazmi2021}
+and to combine mechanistic and neural forecasts \citep{rodriguez2023einns}. Neural ODEs
+\citep{chen2018neural} instead place a learned component inside an ODE solved during training. We
+use the latter as our main model, with the compartmental model as a hard constraint, and keep a PINN
+as a reference.
+
+\paragraph{Learned and foundation-model forecasters.}
+We compare against gradient boosting \citep{ke2017lightgbm}, recurrent networks
+\citep{hochreiter1997lstm}, a patch transformer \citep{nie2023patchtst} and two pretrained
+time-series foundation models used zero-shot, Chronos \citep{ansari2024chronos} and TimesFM
+\citep{das2024timesfm}.
+
+\section{Data}
+\label{sec:data}
+
+We use weekly reported COVID-19 cases from Our World in Data (WHO series), laboratory-confirmed
+influenza from WHO FluNet, and reported dengue cases from OpenDengue V1.4 \citep{clarke2024opendengue}.
+COVID-19 and influenza cover nine countries (Brazil, Canada, China, Colombia, India, Mexico, Peru,
+Russia and the United States); dengue covers Brazil, Colombia and Peru, the countries with complete
+series for all three diseases. Covariates are the Oxford stringency index \citep{hale2021oxcgrt} and
+people vaccinated per 100 \citep{mathieu2021vaccinations} for COVID-19, and population-weighted weekly
+temperature, specific humidity and rainfall from ERA5 via Open-Meteo \citep{hersbach2020era5}. Every
+raw download is recorded with its checksum, the data layer never interpolates or fills values, and
+rebuilding from the cached snapshot reproduces the processed files byte for byte.
+
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Compartmental models}
+
+Each disease is a configuration: compartments grouped by population, transitions with a rate kind,
+a transmission function, a cumulative-incidence counter $C$, parameter bounds and an observation
+model. COVID-19 is an SEIRS model with waning immunity; influenza is an SIRS model with sinusoidal
+seasonal forcing and a small importation term (without it, multi-season fits fade out between
+seasons); dengue is an SEIR model for humans coupled to an SEI model for mosquitoes, with two
+transmission channels. One builder turns a configuration into right-hand sides for NumPy (fitting
+with SciPy) and PyTorch (training through the solver). Weekly reported cases are
+$\rho\,N\,\Delta C_w$, where $N$ is the population and $\rho$ the reporting rate.
+
+\subsection{Physics-only baseline}
+At every forecast origin each disease's model is refitted to the last 12 (COVID-19) or 52 (influenza,
+dengue) weeks with \texttt{solve\_ivp} and \texttt{least\_squares} on square-root residuals, with a
+fitted initial state and multiple starts, then run forward four weeks.
+
+\subsection{Neural ODE with learned transmission}
+For a window of recent weeks, a GRU encoder \citep{cho2014gru} reads the case history (log counts
+relative to the last observed week), the disease's covariates up to the origin and static features.
+It outputs the compartment fractions at the start of the last observed week, as a softmax per
+population group around a prior state, and a latent vector $h$. A second network gives
+\begin{equation}
+  \beta(t) = \beta_{\min} + (\beta_{\max}-\beta_{\min})\,\sigma\!\big(f_\theta(h, t, \text{time of year}(t))\big),
+\end{equation}
+within the configuration's bounds, one output per transmission channel. The ODE is integrated with
+fixed-step RK4 (one day) over the last observed week and the four forecast weeks, and the forecast is
+the change in weekly incidence relative to the last observed week, $\log(\Delta C_k/\Delta C_0)$,
+$k=1,\dots,4$. Predicting the change cancels the weakly identified reporting rate $\rho$ and lets one
+model serve countries whose counts differ by four orders of magnitude. Every forecast is a solution of
+the disease's ODE; the network only chooses the state and $\beta(t)$. Covariates enter only through
+the encoder, so no future covariate value is used.
+
+The model is global per disease (one network for all countries), trained with an L1 loss on the log
+change, AdamW \citep{loshchilov2019adamw}, and retrained from scratch every 13 (COVID-19) or 26 weeks
+(influenza, dengue) on the data available at the block's first origin. At initialisation $\beta$ sits
+at the value that keeps weekly incidence flat, so an untrained model starts from the naive forecast.
+The tuned model, chosen on the development period, adds a learned per-country vector and a 52-week
+window for COVID-19, specific humidity \citep{shaman2009humidity,shaman2010humidity} and a 26-week
+window for influenza, and a per-country vector and 104-week window for dengue; each is the average of
+three seeds.
+
+\paragraph{No-physics control.} The same encoder, inputs and training, with $\beta(t)$ and the ODE
+replaced by a two-layer head that outputs the four log changes directly, initialised at ``no change''.
+This is the comparison that isolates the physics.
+
+\subsection{Cross-disease model}
+A COVID-19 network cannot run dengue's two-channel model. For transfer, the disease-specific output
+layers are replaced by disease-agnostic outputs: $g(t)=\log(R(t)/R_{\text{flat}})$, applied to each
+channel as $\beta_c = \beta_{c,\text{flat}}\exp(g/n_{\text{channels}})$ so that the product of channel
+multipliers, which scales $R$ for a vector-borne disease, is $e^{g}$ for every disease; and offsets for
+the compartment roles S, E, I and R. Every learned weight is shared and the disease enters only through
+its own ODE. Infected compartments start on the zero-growth eigenvector of their linearised dynamics,
+so $g=0$ is flat for every disease. Training draws one disease per gradient step, with equal steps
+per disease, and cuts every disease at the training origin. Inputs are the case history only (weather
+hurt every candidate on the development period).
+
+A generation-time variant reads the network's output as weekly growth $r$ and gives disease $d$ the
+value $g = T_d\, r$, since for growth rate $r$ and generation time $T$, $R=e^{rT}$
+\citep{wallinga2007generation}. We fixed two sources of $T_d$ before any run: the value each
+disease's own model implies at its flat start (11.5, 18.0 and 36.3 days for COVID-19, influenza and
+dengue), and published mean generation or serial intervals (5.0 days for COVID-19 \citep{ferretti2020},
+3.2 days for influenza \citep{chan2025flugt}, 16 days for dengue \citep{aldstadt2012}).
+
+\subsection{Baselines}
+Naive (last observed value), seasonal naive (influenza, dengue), the physics-only model, and global
+per-disease LightGBM, LSTM and PatchTST trained on the same windows, blocks and loss without
+covariates; Chronos-3 small and TimesFM 2.5 (200M) zero-shot on up to 512 weeks of raw counts; a PINN
+fitted per country and origin (reference); and equal-weight ensembles of point forecasts. The
+foundation models were pretrained after our test period on public corpora that may include these
+series, so their scores are, if anything, optimistic.
+
+\section{Evaluation protocol}
+\label{sec:eval}
+
+\paragraph{Retrospective backtest.} An origin is a Monday $t$. Every model sees only weeks that ended
+before $t$ (enforced by a guard that raises on any later week) and forecasts the weeks starting at
+$t$, $t+7$, $t+14$ and $t+21$ days. COVID-19 origins are weekly from May 2020 to December 2023 (188);
+influenza (2011--2026, 207) and dengue (2015--2025, 143) origins are every four weeks. Tests check that
+corrupting every observation and covariate from $t$ onwards leaves all forecasts at $t$ bit-identical.
+The data are today's revised series cut at each origin; no source publishes archived vintages, so the
+evaluation is retrospective rather than real-time.
+
+\paragraph{Metrics.} Relative MAE is the geometric mean over countries of the model's MAE divided by
+the naive forecast's MAE on the same cells ($<1$ beats naive). Models of a disease are compared on a
+common set of cells where every model has a forecast. Paired ratios carry 95\% moving-block bootstrap
+intervals over origins \citep{kunsch1989bootstrap}. Intervals are split-conformal
+\citep{vovk2005alrw,stankeviciute2021conformal}: quantiles of the model's own past log errors whose
+target weeks ended before the origin (last 104 weeks, at least 20 errors). We also report MASE
+\citep{hyndman2006mase} in the repository.
+
+\paragraph{Development and test periods.} Every setting was chosen on a development period (COVID-19
+before July 2021, influenza before 2015, dengue before 2017) with selection rules fixed before the
+runs; the test period was scored once. A review found two leaks, both fixed and rerun: dev cells whose
+2--4 week targets fell after the boundary (27 COVID-19 country-weeks), and cross-disease dev runs that
+trained on other diseases' test-period weeks. Under the corrected rule (a dev forecast's target must
+end before the boundary, and dev runs read no disease's data after its own boundary) every choice was
+unchanged and every headline test ratio moved by at most 0.002.
+
+\paragraph{Reporting delay.} Withholding the most recent $k$ weeks at every origin (cases and
+covariates, and the naive forecast too) simulates publication delay for $k=1,2$. It does not simulate
+revisions, so lagged results are an optimistic bound on real-time accuracy.
+
+\section{Results}
+
+\subsection{Accuracy}
+\label{sec:accuracy}
+
+\begin{table}[t]
+\centering
+\caption{Test-period relative MAE against the naive forecast (all horizons; lower is better). Each
+disease uses its own common set of cells. Base and tuned are the neural ODE before and after
+development-period tuning.}
+\label{tab:accuracy}
+\begin{tabular}{lccc}
+\toprule
+Model & COVID-19 & Influenza & Dengue \\
+\midrule
+Seasonal naive & -- & 1.94 & 3.65 \\
+Physics only (refitted each origin) & 1.99 & 1.55 & 1.24 \\
+PINN (reference) & 1.87 & 2.87 & 1.54 \\
+PatchTST & 1.12 & 0.865 & 0.818 \\
+LSTM & 1.04 & 0.881 & 0.783 \\
+LightGBM & 0.877 & 0.778 & 0.778 \\
+\midrule
+Neural ODE, base & 0.826 & 0.814 & 0.729 \\
+Neural ODE, tuned (3 seeds) & \textbf{0.763} & 0.781 & \textbf{0.719} \\
+\midrule
+TimesFM 2.5 (zero-shot) & 0.750 & 0.802 & 0.785 \\
+Chronos-3 (zero-shot) & 0.797 & 0.718 & 0.688 \\
+Chronos + TimesFM & 0.767 & 0.729 & 0.724 \\
+Neural ODE + Chronos + TimesFM & 0.744 & 0.708 & 0.697 \\
+\midrule
+Test cells & 4{,}162 & 5{,}288 & 1{,}404 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/accuracy.pdf}
+\caption{Test relative MAE by model (naive = 1). Blue: neural ODE; orange: zero-shot foundation
+models; green: ensembles; gray: other baselines. Values above 2.2 are drawn at 2.2 with their value
+printed.}
+\label{fig:accuracy}
+\end{figure}
+
+Table~\ref{tab:accuracy} and Figure~\ref{fig:accuracy} give test accuracy. The tuned neural ODE
+reaches 0.76, 0.78 and 0.72, against 1.99, 1.55 and 1.24 for the same compartmental models refitted
+at every origin: 62\%, 50\% and 42\% lower error. Constant-parameter fits extrapolate the last trend
+and fail at turning points (2.55 times the naive error in COVID-19 declines, over all origins). Among models trained on
+this data the neural ODE is best for COVID-19 (paired ratio to LightGBM 0.87 [0.76, 1.03]) and dengue
+(0.92 [0.84, 1.05]), and tied with LightGBM for influenza (1.00 [0.94, 1.05]). It sits between the
+foundation models: against Chronos the ratios are 0.96 [0.85, 1.13], 1.09 [1.02, 1.16] and 1.05
+[0.95, 1.18]; against TimesFM 1.02, 0.98 and 0.92, with intervals including 1 in all but the influenza
+comparison with Chronos. The PINN reference is far behind, because extrapolating a network fitted to
+one window is unstable.
+
+\paragraph{Ensembles.} Adding the neural ODE to Chronos and TimesFM lowers error by 3\% for every
+disease (ratios 0.971 [0.95, 1.00], 0.974 [0.95, 1.01], 0.963 [0.94, 1.00]); adding LightGBM instead
+does less for COVID-19 (0.794). The gain is small and its intervals touch 1, but it survives a one-week
+reporting delay with every interval below 1 (Section~\ref{sec:lag}). The same ensemble built with the
+no-physics network instead is equally good (ratios 1.01, 1.00, 1.00), so the ensemble gain does not
+need the physics either.
+
+\paragraph{Intervals.} Over all origins, conformal 95\% intervals cover 89\%, 94\% and 94\% of
+outcomes for the ensemble, and 92\%, 94\% and 94\% for the tuned neural ODE; coverage is lower in low-incidence phases
+because errors are pooled across phases.
+
+\subsection{Ablations: where the accuracy comes from}
+\label{sec:ablations}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/ablations.pdf}
+\caption{Ablations of the tuned neural ODE on the test period: error of the ablated model over the
+full model (seed-averaged; 95\% block-bootstrap intervals; $>1$ means the removed part helped). Blue:
+physics off (the same network without the ODE). Five seeds for physics, inputs and weather; three for
+the rest.}
+\label{fig:ablations}
+\end{figure}
+
+Each ablation changes one part of the frozen tuned model and nothing is retuned
+(Figure~\ref{fig:ablations}). \emph{Physics off} changes error by $+2\%$, $+1\%$ and $0\%$ (ratios
+1.02 [0.98, 1.05], 1.01 [0.99, 1.04], 1.00 [0.98, 1.03]); the ODE wins in only 3--4 of 5 seeds, and the
+pattern is the same by wave phase and horizon. The physics costs no accuracy, and buys none. The data
+inputs matter, each for one disease: removing weather from influenza costs 10\% (1.10 [1.05, 1.16],
+worse in all 5 seeds), the clearest effect; removing the stringency index from COVID-19 costs 12\%
+(1.12 [1.03, 1.18]); training COVID-19 on one country instead of nine costs 28\% (1.28 [1.01, 1.63]).
+Removing weather does nothing for dengue (0.99) and adding it does nothing for COVID-19 (0.99);
+removing vaccination does nothing for COVID-19 (0.99)
+and removing every input from COVID-19 does not hurt (0.95 [0.88, 1.04]). Seed variation is as large
+as most effects: a single COVID-19 seed ranges from 0.75 to 0.85, and averaging three seeds is worth as
+much as the largest input.
+
+\subsection{Cross-disease transfer}
+\label{sec:transfer}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\linewidth]{figures/transfer.pdf}
+\caption{Cross-disease transfer, test relative MAE. A shared model trained on the target disease
+(black) against models that never saw it: the plain ODE (blue), the ODE with generation-time scaling
+(green) and the same network without physics (orange).}
+\label{fig:transfer}
+\end{figure}
+
+A shared model trained on the other two diseases and run on the third (leave one disease out) is
+16\%, 119\% and 28\% worse than the same model trained on the target (ratios 1.16 [1.03, 1.69], 2.19
+[1.88, 2.51], 1.28 [1.17, 1.40]; Figure~\ref{fig:transfer}). Built-in epidemiology does not help
+transfer; it hurts. The same network without the ODE transfers better on every disease (ODE over
+no-physics 1.09 [1.03, 1.23], 1.78 [1.59, 1.97], 1.16 [1.04, 1.31]), while the two are level when
+trained on the disease (1.04, 1.00, 1.01). Training on all three diseases is no worse than on one
+(joint over single 0.88 [0.83, 1.11], 1.01, 1.00), and the shared design itself costs accuracy against
+the disease-specific tuned model for COVID-19 (1.12 against 0.76 relative MAE).
+
+One cause is a mismatch of time scales: the same $g$ means much faster weekly growth for a disease
+with a short generation time. Scaling the output by the generation time, with the model-implied
+values chosen on the development period (mean leave-one-out score 1.21 against 1.33 for published
+values), improves the unseen-disease forecast by 14\% for COVID-19 and 17\% for influenza (0.86 [0.82,
+0.95], 0.83 [0.72, 0.99]) and worsens dengue by 11\% (1.11 [1.05, 1.18]), as the development run
+predicted. COVID-19 is then level with the no-physics network (0.93 [0.88, 1.12]); influenza and
+dengue remain well behind it (1.48, 1.29). In-domain, the scaling changes nothing (0.98--1.00).
+
+\paragraph{Few-shot dengue.} With only the last 8 weeks of dengue at each origin, the model
+pretrained on COVID-19 and influenza is at naive level (1.00) and far better than the same model
+trained on those weeks alone (1.36); fine-tuning changes little (1.01 at 8 weeks, 0.95 at 26). Chronos
+given the same short history is better (0.91 at 8 weeks, 0.95 at 26).
+
+\subsection{The learned transmission rate}
+\label{sec:beta}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/beta_key.png}
+\caption{Learned $\beta(t)$ (median and range over 5 seeds; left axis) with weekly cases (gray, log
+scale, right axis) for COVID-19 in Brazil, influenza in the United States and dengue in Brazil. The
+model was trained at each disease's last training origin, so the curves are in-sample. Shading:
+stringency index $\geq 60$ (COVID-19) or the usual season (influenza, dengue).}
+\label{fig:beta}
+\end{figure}
+
+The physics gives every forecast a transmission rate that can be read (Figure~\ref{fig:beta}). It is
+stable across seeds (median spread 12--15\% of $\beta$) and tracks known events: COVID-19 $\beta$ peaks
+in all nine countries within four weeks of New Year 2022 (Omicron; China in February 2022), and
+China's $\beta$ jumps when zero-COVID ended in December 2022; influenza $\beta$ rises every autumn in the
+four northern-hemisphere countries and peaks 5--8 weeks before cases, the lead an SIR model needs to
+produce a wave; dengue $\beta$ peaks at the start of each season, more sharply in the human-to-mosquito
+channel. We tested two stronger readings, and both fail.
+
+\paragraph{Not an early-warning signal.} We recorded $\beta$ as each retraining block's network
+reported it every Monday, from the data available then, and asked whether it predicts a peak or an
+upturn within 4 or 8 weeks, with a logistic model refitted every 13 weeks on labels already known and
+scored on test weeks. Event definitions, signals and the test were fixed before results; a season and
+weather control was added after the first results, which can only remove an apparent gain. Adding
+$\beta$ to the recent case trend does not improve peak warnings for COVID-19 or influenza (AUC change
+$-0.006$, $-0.003$); it does for dengue (+0.137 [0.016, 0.251]) and for influenza upturns (+0.041
+[0.009, 0.068]), but every gain disappears once the week of year and weather are added (all changes
+between $-0.021$ and $+0.026$, every interval including zero). $\beta$ carries the season; it does not
+warn earlier than the season and the trend \citep[cf.][]{scheffer2009ews}.
+
+\paragraph{Not a lockdown effect.} Removing stringency costs COVID-19 accuracy, and the network's
+$\beta$ rises with stringency: raising the input by 10 points with everything else fixed raises
+$\log\beta$ by 0.016 (seeds 0.011 to 0.021). This is reverse causation: governments tighten when
+transmission rises, so stringency is a useful forecasting input because it is a response to the
+epidemic. Designs fixed before results could not recover a credible policy effect from nine countries
+\citep[cf.][]{flaxman2020npi,soltesz2020}: lagged regressions of case growth on stringency change sign
+across specifications; within-country changes of the real-time $\beta$ fall by 2.3\% [1.0, 4.1] in the
+three weeks after a 10-point tightening without controls but by 1.0\% [$-0.7$, 1.9] once recent
+growth is controlled; in an event study, loosening follows weeks of below-average growth; an
+instrumental-variable estimate using other countries' stringency has the implausible positive sign
+that a common-shock violation of its exclusion restriction produces. We therefore present $\beta(t)$
+as a readable summary of transmission, not as a causal estimate.
+
+\subsection{Reporting delay and robustness}
+\label{sec:lag}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/lag.pdf}
+\caption{Test MAE relative to the naive forecast at lag 0, as the most recent 1 or 2 weeks are
+withheld at every origin.}
+\label{fig:lag}
+\end{figure}
+
+Withholding the latest weeks raises every model's error by a similar amount (Figure~\ref{fig:lag}): the
+naive forecast loses 25--29\% at one week and 48--52\% at two, the other models 19--37\% and 40--66\%
+(the base COVID-19 neural ODE loses 87\% at two weeks), so rankings mostly hold. At one week the ensemble gain is clearer than at lag 0 (0.963 [0.93, 0.99],
+0.964 [0.94, 0.98], 0.958 [0.93, 0.99]) and the neural ODE keeps its position against the baselines;
+physics off is still level (1.02, 0.99, 1.02). At two weeks the ensemble gain is no longer clear (0.97
+[0.93, 1.04], 0.98 [0.96, 1.00], 0.99 [0.95, 1.03]) and dengue's neural ODE falls behind Chronos (1.15
+[1.01, 1.31]). The transfer failure persists at both lags.
+
+\section{Discussion}
+
+\paragraph{What the physics is for.} In this data the compartmental structure neither improves nor
+harms in-domain accuracy, and it harms transfer. What made the model accurate was what it was given to
+read (weather for influenza, policy and many countries for COVID-19) and seed averaging. The value of
+the structure is that every forecast comes with a transmission rate and a compartment state that can
+be inspected, compared across countries and questioned. That is worth having, but it should be claimed
+as interpretability, not as accuracy.
+
+\paragraph{Why transfer fails.} A shared output must mean the same thing for every disease. Growth
+expressed in $\log R$ does not, because generation times differ by an order of magnitude; correcting
+for that helped COVID-19 and influenza but amplified learned growth patterns five-fold for dengue,
+whose transmission runs through the mosquito. A network without the ODE learns weekly growth directly,
+which carries across diseases better. Transfer probably needs the target disease's own time scale and
+seasonality in the input, not only in the ODE.
+
+\paragraph{Limitations.} The backtest is retrospective: revisions are not modelled, so even the lagged
+results are optimistic. Nine countries and three diseases are few; the ``30+ countries'' scale we
+planned would test transfer more strongly. The COVID-19 development period is short and data-starved,
+so tuning choices there are weak. The foundation models may have seen these public series in
+pretraining. Seed noise is comparable to many effects, which we address with 3--5 seeds and paired
+intervals but which limits how small an effect we can detect. Generation times for the transfer
+variant are approximate, and we did not tune them.
+
+\section{Conclusion}
+
+A neural ODE that learns $\beta(t)$ is a competitive epidemic forecaster: it roughly halves the error
+of refitted compartmental models, is the best or tied-best model trained on this data, approaches
+zero-shot foundation models and helps them in an ensemble. But the same network without the ODE is
+as accurate, and transfers better to an unseen disease. The physics earns its place as a readable
+account of transmission, provided that reading is not mistaken for an early warning or a policy
+effect.
+
+\paragraph{Reproducibility.} Code, configurations, the raw-data manifest and every forecast are in the
+repository (\url{https://github.com/NipunS08/physics-informed-epi-forecasting}). Each table in this
+paper is generated from the saved forecasts by a script named in the repository README, and the design
+decisions with the dates they were made are logged in \texttt{docs/decisions.md}. Rerunning every
+model takes about a day on an 8-core laptop CPU; every table and figure can be regenerated from the
+saved forecasts in minutes.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\appendix
+\section{Additional results}
+
+\begin{table}[h]
+\centering
+\caption{Ablations (test period): ablation over full model, seed-averaged, with 95\% block-bootstrap
+intervals.}
+\label{tab:ablations}
+\small
+\begin{tabular}{lccc}
+\toprule
+Ablation & COVID-19 & Influenza & Dengue \\
+\midrule
+Physics off (no ODE) & 1.02 [0.98, 1.05] & 1.01 [0.99, 1.04] & 1.00 [0.98, 1.03] \\
+All inputs off & 0.95 [0.88, 1.04] & 1.08 [1.01, 1.15] & 0.98 [0.91, 1.07] \\
+Weather removed (COVID-19: added) & 0.99 [0.94, 1.11] & 1.10 [1.05, 1.16] & 0.99 [0.92, 1.06] \\
+Time of year off & -- & 0.98 [0.96, 1.00] & 1.00 [0.97, 1.03] \\
+Stringency off & 1.12 [1.03, 1.18] & -- & -- \\
+Vaccination off & 0.99 [0.92, 1.06] & -- & -- \\
+Country vector off & 1.05 [0.93, 1.12] & -- & 1.00 [0.97, 1.04] \\
+Trained on 3 countries & 1.36 [0.82, 1.70] & 1.02 [0.99, 1.06] & -- \\
+Trained on 1 country & 1.28 [1.01, 1.63] & 1.03 [0.98, 1.09] & 1.03 [0.97, 1.09] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Cross-disease transfer (test period), relative MAE against naive.}
+\label{tab:transfer}
+\small
+\begin{tabular}{lccc}
+\toprule
+Model & COVID-19 & Influenza & Dengue \\
+\midrule
+Shared ODE, trained on the disease & 1.123 & 0.785 & 0.782 \\
+Shared ODE, never saw it & 1.305 & 1.722 & 0.998 \\
+\quad + generation time & 1.123 & 1.432 & 1.112 \\
+No physics, never saw it & 1.202 & 0.969 & 0.862 \\
+Joint (all three diseases) & 0.992 & 0.792 & 0.786 \\
+Tuned single-disease neural ODE & 0.763 & 0.784 & 0.719 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Paired ratios under simulated reporting delay (test period, 95\% block-bootstrap intervals).}
+\label{tab:lag}
+\small
+\begin{tabular}{llccc}
+\toprule
+Comparison & Lag & COVID-19 & Influenza & Dengue \\
+\midrule
+NODE + FMs / FMs & 0 & 0.971 [0.95, 1.00] & 0.974 [0.95, 1.01] & 0.963 [0.94, 1.00] \\
+ & 1 & 0.963 [0.93, 0.99] & 0.964 [0.94, 0.98] & 0.958 [0.93, 0.99] \\
+ & 2 & 0.972 [0.93, 1.04] & 0.979 [0.96, 1.00] & 0.993 [0.95, 1.03] \\
+Tuned NODE / Chronos & 0 & 0.957 [0.85, 1.13] & 1.090 [1.02, 1.16] & 1.045 [0.95, 1.18] \\
+ & 1 & 0.946 [0.82, 1.09] & 1.080 [1.03, 1.12] & 1.001 [0.93, 1.08] \\
+ & 2 & 1.012 [0.82, 1.29] & 1.069 [1.01, 1.13] & 1.152 [1.01, 1.31] \\
+Physics off / on & 0 & 1.017 [0.98, 1.05] & 1.013 [0.99, 1.04] & 1.002 [0.98, 1.03] \\
+ & 1 & 1.024 [0.96, 1.07] & 0.988 [0.96, 1.01] & 1.015 [0.99, 1.05] \\
+ & 2 & 1.051 [0.93, 1.15] & 0.977 [0.95, 1.00] & 0.960 [0.91, 1.03] \\
+ODE / no physics, unseen & 0 & 1.086 [1.03, 1.23] & 1.777 [1.59, 1.97] & 1.158 [1.04, 1.31] \\
+ & 1 & 1.104 [1.04, 1.23] & 2.009 [1.60, 2.24] & 1.212 [1.06, 1.43] \\
+ & 2 & 1.243 [1.12, 1.36] & 1.586 [1.42, 1.81] & 1.077 [0.93, 1.34] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}
