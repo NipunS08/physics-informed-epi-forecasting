@@ -341,7 +341,7 @@ def headline(
                 bootstrap_ratio(w7, a, b, BLOCK_ORIGINS[d], draws) if len(w7) else (np.nan,) * 3
             )
         r = compare(step8, cfg, "direct", d, draws)
-        ratios[("physics off / on (Step 8, 5 seeds)", d)] = (
+        ratios[("physics off / on (Step 8; 5 seeds, 3 at lag 2)", d)] = (
             (r.ratio, r.lo, r.hi) if r else (np.nan,) * 3
         )
     return Headline(lag, pd.DataFrame(rows), ratios, cells)

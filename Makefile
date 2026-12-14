@@ -51,11 +51,15 @@ STEP7_DEV_CLEAN = naive xd_single xd_lodo xd_single_weather xd_lodo_weather xd_s
 step7-dev-clean: ; caffeinate -i uv run epiforecast backtest --workers 8 --dev-only --no-figures --out reports/step7_dev_clean --models $(STEP7_DEV_CLEAN)
 LAG ?= 1
 LAG_MAIN = naive lightgbm chronos timesfm neural_ode
-LAG_XD = naive xd_single xd_lodo xd_lodo_direct
+# Step 8 physics-off seeds: 5 at lag 1 (as Step 8), 3 at lag 2 (seeds 0-2 also rebuild the
+# 3-seed tuned model); Step 7: the transfer comparison physics vs no physics on unseen diseases
+LAG_SEEDS ?= $(if $(filter 1,$(LAG)),0 1 2 3 4,0 1 2)
+LAG_AB = $(foreach k,$(LAG_SEEDS),neural_ode_ab_full_s$(k) neural_ode_ab_direct_s$(k))
+LAG_XD = naive xd_lodo xd_lodo_direct
 LAG_RUN = caffeinate -i env DYLD_FALLBACK_LIBRARY_PATH="$(TORCH_LIB)" .venv/bin/python -m epiforecast.cli backtest --workers 8 --no-figures --test-only --reporting-lag $(LAG) --job-cache data/cache/lag_jobs
-lag-main:     ; $(LAG_RUN) --out reports/lag/lag$(LAG) --models $(LAG_MAIN) --ablations full direct
+lag-main:     ; $(LAG_RUN) --out reports/lag/lag$(LAG) --models $(LAG_MAIN) $(LAG_AB)
 lag-xd:       ; $(LAG_RUN) --out reports/lag/lag$(LAG)_step7 --models $(LAG_XD)
 lag:          ; $(MAKE) lag-main && $(MAKE) lag-xd
-# every lag run in order (Steps 6 and 8 first, then Step 7); ~14 h on 8 workers, resumable
+# every lag run in order (Steps 6 and 8 first, then Step 7); ~17 h on 8 workers, resumable
 lag-all:      ; $(MAKE) lag-main LAG=1 && $(MAKE) lag-main LAG=2 && $(MAKE) lag-xd LAG=1 && $(MAKE) lag-xd LAG=2 && $(MAKE) rigour
 rigour:       ; uv run python -m epiforecast.evaluation.rigour

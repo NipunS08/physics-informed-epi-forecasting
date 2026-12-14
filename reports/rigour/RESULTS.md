@@ -54,64 +54,112 @@ Every Step 7 choice unchanged: **True**.
 
 | comparison | test cells | covid | flu | dengue |
 |---|---|---|---|---|
-| tuned NODE / Chronos | test | 0.957 [0.83, 1.14] | 1.090 [1.02, 1.16] | 1.045 [0.94, 1.16] |
-| tuned NODE / Chronos | test without shared target weeks | 0.955 [0.83, 1.14] | 1.090 [1.02, 1.16] | 1.045 [0.94, 1.16] |
-| tuned NODE / TimesFM | test | 1.016 [0.94, 1.16] | 0.978 [0.90, 1.09] | 0.916 [0.84, 1.03] |
-| tuned NODE / TimesFM | test without shared target weeks | 1.016 [0.93, 1.16] | 0.978 [0.90, 1.09] | 0.916 [0.84, 1.03] |
-| tuned NODE / LightGBM | test | 0.870 [0.75, 1.03] | 1.000 [0.94, 1.06] | 0.924 [0.83, 1.05] |
-| tuned NODE / LightGBM | test without shared target weeks | 0.870 [0.75, 1.03] | 1.000 [0.94, 1.06] | 0.924 [0.83, 1.05] |
-| NODE + FMs / FMs (ens_node_fm / ens_fm) | test | 0.971 [0.94, 1.00] | 0.974 [0.95, 1.01] | 0.963 [0.93, 1.00] |
-| NODE + FMs / FMs (ens_node_fm / ens_fm) | test without shared target weeks | 0.970 [0.94, 1.00] | 0.974 [0.95, 1.01] | 0.963 [0.93, 1.00] |
-| never saw it / trained on it (xd_lodo / xd_single) | test | 1.162 [1.04, 1.69] | 2.194 [1.89, 2.54] | 1.276 [1.17, 1.40] |
-| never saw it / trained on it (xd_lodo / xd_single) | test without shared target weeks | 1.163 [1.04, 1.69] | 2.194 [1.89, 2.54] | 1.276 [1.17, 1.40] |
-| physics / no physics, never saw it | test | 1.086 [1.02, 1.24] | 1.777 [1.59, 1.96] | 1.158 [1.03, 1.34] |
-| physics / no physics, never saw it | test without shared target weeks | 1.087 [1.02, 1.24] | 1.777 [1.59, 1.96] | 1.158 [1.03, 1.34] |
+| tuned NODE / Chronos | test | 0.957 [0.85, 1.13] | 1.090 [1.02, 1.16] | 1.045 [0.95, 1.18] |
+| tuned NODE / Chronos | test without shared target weeks | 0.955 [0.85, 1.13] | 1.090 [1.02, 1.16] | 1.045 [0.95, 1.18] |
+| tuned NODE / TimesFM | test | 1.016 [0.94, 1.16] | 0.978 [0.90, 1.08] | 0.916 [0.84, 1.03] |
+| tuned NODE / TimesFM | test without shared target weeks | 1.016 [0.94, 1.15] | 0.978 [0.90, 1.08] | 0.916 [0.84, 1.03] |
+| tuned NODE / LightGBM | test | 0.870 [0.76, 1.03] | 1.000 [0.94, 1.05] | 0.924 [0.84, 1.05] |
+| tuned NODE / LightGBM | test without shared target weeks | 0.870 [0.76, 1.03] | 1.000 [0.94, 1.05] | 0.924 [0.84, 1.05] |
+| NODE + FMs / FMs (ens_node_fm / ens_fm) | test | 0.971 [0.95, 1.00] | 0.974 [0.95, 1.01] | 0.963 [0.94, 1.00] |
+| NODE + FMs / FMs (ens_node_fm / ens_fm) | test without shared target weeks | 0.970 [0.95, 1.00] | 0.974 [0.95, 1.01] | 0.963 [0.94, 1.00] |
+| never saw it / trained on it (xd_lodo / xd_single) | test | 1.162 [1.03, 1.69] | 2.194 [1.88, 2.51] | 1.276 [1.17, 1.40] |
+| never saw it / trained on it (xd_lodo / xd_single) | test without shared target weeks | 1.163 [1.03, 1.69] | 2.194 [1.88, 2.51] | 1.276 [1.17, 1.40] |
+| physics / no physics, never saw it | test | 1.086 [1.03, 1.23] | 1.777 [1.59, 1.97] | 1.158 [1.04, 1.31] |
+| physics / no physics, never saw it | test without shared target weeks | 1.087 [1.03, 1.24] | 1.777 [1.59, 1.97] | 1.158 [1.04, 1.31] |
 | physics / no physics, trained on it | test | 1.044 [0.99, 1.06] | 0.996 [0.98, 1.02] | 1.013 [0.99, 1.05] |
 | physics / no physics, trained on it | test without shared target weeks | 1.044 [0.99, 1.06] | 0.996 [0.98, 1.02] | 1.013 [0.99, 1.05] |
-| physics off / on (Step 8, 5 seeds) | test | 1.017 [0.98, 1.05] | 1.013 [0.99, 1.04] | 1.002 [0.98, 1.03] |
-| physics off / on (Step 8, 5 seeds) | test without shared target weeks | 1.016 [0.98, 1.05] | 1.013 [0.99, 1.04] | 1.002 [0.98, 1.03] |
+| physics off / on (Step 8; 5 seeds, 3 at lag 2) | test | 1.017 [0.98, 1.05] | 1.013 [0.99, 1.04] | 1.002 [0.98, 1.03] |
+| physics off / on (Step 8; 5 seeds, 3 at lag 2) | test without shared target weeks | 1.016 [0.98, 1.05] | 1.013 [0.99, 1.04] | 1.002 [0.98, 1.03] |
 
 ## 2. Reporting delays: headline comparisons by lag (test period)
 
 Relative MAE vs the naive forecast *with the same lag*:
 
-| disease | model | lag 0 |
-|---|---|---|
-| covid | lightgbm | 0.877 |
-| covid | chronos | 0.797 |
-| covid | timesfm | 0.751 |
-| covid | neural_ode | 0.826 |
-| covid | neural_ode_tuned | 0.763 |
-| covid | ens_fm | 0.767 |
-| covid | ens_node_fm | 0.745 |
-| covid | cells | 4546 |
-| flu | lightgbm | 0.783 |
-| flu | chronos | 0.719 |
-| flu | timesfm | 0.802 |
-| flu | neural_ode | 0.818 |
-| flu | neural_ode_tuned | 0.784 |
-| flu | ens_fm | 0.729 |
-| flu | ens_node_fm | 0.710 |
-| flu | cells | 5419 |
-| dengue | lightgbm | 0.778 |
-| dengue | chronos | 0.688 |
-| dengue | timesfm | 0.785 |
-| dengue | neural_ode | 0.729 |
-| dengue | neural_ode_tuned | 0.719 |
-| dengue | ens_fm | 0.724 |
-| dengue | ens_node_fm | 0.697 |
-| dengue | cells | 1404 |
+| disease | model | lag 0 | lag 1 | lag 2 |
+|---|---|---|---|---|
+| covid | lightgbm | 0.877 | 0.866 | 0.902 |
+| covid | chronos | 0.797 | 0.805 | 0.792 |
+| covid | timesfm | 0.751 | 0.764 | 0.766 |
+| covid | neural_ode | 0.826 | 0.875 | 1.014 |
+| covid | neural_ode_tuned | 0.763 | 0.761 | 0.802 |
+| covid | ens_fm | 0.767 | 0.779 | 0.774 |
+| covid | ens_node_fm | 0.745 | 0.750 | 0.753 |
+| covid | cells | 4546 | 4546 | 4546 |
+| flu | lightgbm | 0.783 | 0.743 | 0.734 |
+| flu | chronos | 0.719 | 0.701 | 0.688 |
+| flu | timesfm | 0.802 | 0.768 | 0.764 |
+| flu | neural_ode | 0.818 | 0.761 | 0.753 |
+| flu | neural_ode_tuned | 0.784 | 0.758 | 0.736 |
+| flu | ens_fm | 0.729 | 0.702 | 0.695 |
+| flu | ens_node_fm | 0.710 | 0.676 | 0.681 |
+| flu | cells | 5419 | 5412 | 5412 |
+| dengue | lightgbm | 0.778 | 0.825 | 0.801 |
+| dengue | chronos | 0.688 | 0.709 | 0.700 |
+| dengue | timesfm | 0.785 | 0.805 | 0.828 |
+| dengue | neural_ode | 0.729 | 0.700 | 0.765 |
+| dengue | neural_ode_tuned | 0.719 | 0.709 | 0.806 |
+| dengue | ens_fm | 0.724 | 0.730 | 0.744 |
+| dengue | ens_node_fm | 0.697 | 0.700 | 0.739 |
+| dengue | cells | 1404 | 1404 | 1404 |
 
 Ratios (95% block-bootstrap intervals):
 
 | comparison | lag | covid | flu | dengue |
 |---|---|---|---|---|
-| tuned NODE / Chronos | 0 | 0.957 [0.83, 1.14] | 1.090 [1.02, 1.16] | 1.045 [0.94, 1.16] |
-| tuned NODE / TimesFM | 0 | 1.016 [0.94, 1.16] | 0.978 [0.90, 1.09] | 0.916 [0.84, 1.03] |
-| tuned NODE / LightGBM | 0 | 0.870 [0.75, 1.03] | 1.000 [0.94, 1.06] | 0.924 [0.83, 1.05] |
-| NODE + FMs / FMs (ens_node_fm / ens_fm) | 0 | 0.971 [0.94, 1.00] | 0.974 [0.95, 1.01] | 0.963 [0.93, 1.00] |
-| never saw it / trained on it (xd_lodo / xd_single) | 0 | 1.162 [1.04, 1.69] | 2.194 [1.89, 2.54] | 1.276 [1.17, 1.40] |
-| physics / no physics, never saw it | 0 | 1.086 [1.02, 1.24] | 1.777 [1.59, 1.96] | 1.158 [1.03, 1.34] |
+| tuned NODE / Chronos | 0 | 0.957 [0.85, 1.13] | 1.090 [1.02, 1.16] | 1.045 [0.95, 1.18] |
+| tuned NODE / Chronos | 1 | 0.946 [0.82, 1.09] | 1.080 [1.03, 1.12] | 1.001 [0.93, 1.08] |
+| tuned NODE / Chronos | 2 | 1.012 [0.82, 1.29] | 1.069 [1.01, 1.13] | 1.152 [1.01, 1.31] |
+| tuned NODE / TimesFM | 0 | 1.016 [0.94, 1.16] | 0.978 [0.90, 1.08] | 0.916 [0.84, 1.03] |
+| tuned NODE / TimesFM | 1 | 0.997 [0.90, 1.12] | 0.987 [0.93, 1.05] | 0.881 [0.81, 1.01] |
+| tuned NODE / TimesFM | 2 | 1.046 [0.87, 1.34] | 0.963 [0.89, 1.05] | 0.974 [0.91, 1.05] |
+| tuned NODE / LightGBM | 0 | 0.870 [0.76, 1.03] | 1.000 [0.94, 1.05] | 0.924 [0.84, 1.05] |
+| tuned NODE / LightGBM | 1 | 0.879 [0.74, 1.01] | 1.020 [0.97, 1.07] | 0.860 [0.74, 0.99] |
+| tuned NODE / LightGBM | 2 | 0.889 [0.69, 1.16] | 1.002 [0.95, 1.06] | 1.007 [0.86, 1.15] |
+| NODE + FMs / FMs (ens_node_fm / ens_fm) | 0 | 0.971 [0.95, 1.00] | 0.974 [0.95, 1.01] | 0.963 [0.94, 1.00] |
+| NODE + FMs / FMs (ens_node_fm / ens_fm) | 1 | 0.963 [0.93, 0.99] | 0.964 [0.94, 0.98] | 0.958 [0.93, 0.99] |
+| NODE + FMs / FMs (ens_node_fm / ens_fm) | 2 | 0.972 [0.93, 1.04] | 0.979 [0.96, 1.00] | 0.993 [0.95, 1.03] |
+| never saw it / trained on it (xd_lodo / xd_single) | 0 | 1.162 [1.03, 1.69] | 2.194 [1.88, 2.51] | 1.276 [1.17, 1.40] |
+| never saw it / trained on it (xd_lodo / xd_single) | 1 | - [-, -] | - [-, -] | - [-, -] |
+| never saw it / trained on it (xd_lodo / xd_single) | 2 | - [-, -] | - [-, -] | - [-, -] |
+| physics / no physics, never saw it | 0 | 1.086 [1.03, 1.23] | 1.777 [1.59, 1.97] | 1.158 [1.04, 1.31] |
+| physics / no physics, never saw it | 1 | 1.104 [1.04, 1.23] | 2.009 [1.60, 2.24] | 1.212 [1.06, 1.43] |
+| physics / no physics, never saw it | 2 | 1.243 [1.12, 1.36] | 1.586 [1.42, 1.81] | 1.077 [0.93, 1.34] |
 | physics / no physics, trained on it | 0 | 1.044 [0.99, 1.06] | 0.996 [0.98, 1.02] | 1.013 [0.99, 1.05] |
-| physics off / on (Step 8, 5 seeds) | 0 | 1.017 [0.98, 1.05] | 1.013 [0.99, 1.04] | 1.002 [0.98, 1.03] |
+| physics / no physics, trained on it | 1 | - [-, -] | - [-, -] | - [-, -] |
+| physics / no physics, trained on it | 2 | - [-, -] | - [-, -] | - [-, -] |
+| physics off / on (Step 8; 5 seeds, 3 at lag 2) | 0 | 1.017 [0.98, 1.05] | 1.013 [0.99, 1.04] | 1.002 [0.98, 1.03] |
+| physics off / on (Step 8; 5 seeds, 3 at lag 2) | 1 | 1.024 [0.96, 1.07] | 0.988 [0.96, 1.01] | 1.015 [0.99, 1.05] |
+| physics off / on (Step 8; 5 seeds, 3 at lag 2) | 2 | 1.051 [0.93, 1.15] | 0.977 [0.95, 1.00] | 0.960 [0.91, 1.03] |
+
+MAE relative to the lag-0 naive forecast (common cells of all lags):
+
+| disease | model | lag 0 | lag 1 | lag 2 |
+|---|---|---|---|---|
+| covid | naive | 1.000 | 1.294 | 1.523 |
+| covid | lightgbm | 0.877 | 1.120 | 1.374 |
+| covid | chronos | 0.797 | 1.041 | 1.207 |
+| covid | timesfm | 0.751 | 0.988 | 1.167 |
+| covid | neural_ode | 0.826 | 1.132 | 1.544 |
+| covid | neural_ode_tuned | 0.763 | 0.985 | 1.221 |
+| covid | ens_fm | 0.767 | 1.008 | 1.179 |
+| covid | ens_node_fm | 0.745 | 0.970 | 1.146 |
+| covid | cells | 4546 | 4546 | 4546 |
+| flu | naive | 1.000 | 1.280 | 1.517 |
+| flu | lightgbm | 0.783 | 0.952 | 1.113 |
+| flu | chronos | 0.719 | 0.898 | 1.043 |
+| flu | timesfm | 0.802 | 0.983 | 1.159 |
+| flu | neural_ode | 0.818 | 0.974 | 1.142 |
+| flu | neural_ode_tuned | 0.784 | 0.970 | 1.116 |
+| flu | ens_fm | 0.729 | 0.898 | 1.055 |
+| flu | ens_node_fm | 0.710 | 0.866 | 1.033 |
+| flu | cells | 5412 | 5412 | 5412 |
+| dengue | naive | 1.000 | 1.251 | 1.478 |
+| dengue | lightgbm | 0.778 | 1.032 | 1.184 |
+| dengue | chronos | 0.688 | 0.887 | 1.034 |
+| dengue | timesfm | 0.785 | 1.007 | 1.223 |
+| dengue | neural_ode | 0.729 | 0.876 | 1.130 |
+| dengue | neural_ode_tuned | 0.719 | 0.888 | 1.192 |
+| dengue | ens_fm | 0.724 | 0.914 | 1.100 |
+| dengue | ens_node_fm | 0.697 | 0.875 | 1.092 |
+| dengue | cells | 1404 | 1404 | 1404 |
 
