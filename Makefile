@@ -9,7 +9,7 @@ test-network: ; uv run pytest -m network
 demo:         ; uv run --extra demo streamlit run app/streamlit_app.py
 # Paper (docs/paper): figures from the committed reports; the PDF needs a TeX install (CI builds it)
 paper-figures: ; uv run python -m epiforecast.evaluation.paper_figures
-paper:        ; cd docs/paper && latexmk -pdf -interaction=nonstopmode main.tex
+paper:        ; cd docs/paper && latexmk -pdf -interaction=nonstopmode main.tex && cp main.pdf "../../Does Epidemic Physics Help a Neural Forecaster.pdf"
 data:         ; uv run epiforecast build-data
 data-offline: ; uv run epiforecast build-data --offline
 coverage:     ; uv run epiforecast coverage --out reports/coverage.md
