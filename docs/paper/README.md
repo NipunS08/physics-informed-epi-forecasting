@@ -13,6 +13,6 @@ marked `CHECK` need their details confirmed before submission).
   update the text from those files.
 - **PDF**: the latest build is committed at the top of the repository as
   `Does Epidemic Physics Help a Neural Forecaster.pdf`; refresh it after editing the paper.
-  `make paper` (needs `latexmk` and a TeX distribution). Without TeX locally, the
+  `make paper` rebuilds it and copies it there (needs `latexmk` and a TeX distribution). Without TeX locally, the
   `paper PDF (LaTeX)` CI job builds it on every push and uploads `main.pdf` as the `paper`
   artifact of the run.
