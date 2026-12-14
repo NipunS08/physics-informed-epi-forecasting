@@ -202,6 +202,10 @@ class CrossDiseaseModel(_Strict):
     n_seeds: int | None = Field(default=None, ge=1)
     seed: int | None = None
     few_shot: FewShotConfig | None = None
+    # rigour item 4: the network outputs weekly growth r and each disease's ODE gets
+    # log(R / R_flat) = T_d * r, T_d its generation time (physics_informed/generation.py) from
+    # its own compartment model (``model``) or published values (``literature``); None: Step 7
+    generation_time: Literal["model", "literature"] | None = None
 
     @model_validator(mode="after")
     def _check(self) -> CrossDiseaseModel:
@@ -209,6 +213,8 @@ class CrossDiseaseModel(_Strict):
             raise ValueError("few_shot needs train: self (scratch) or others (fine-tuning)")
         if self.kind in ("chronos", "timesfm") and self.few_shot is None:
             raise ValueError(f"kind {self.kind} is only a few-shot reference (set few_shot)")
+        if self.generation_time is not None and self.kind != "ode":
+            raise ValueError("generation_time scales the ODE's transmission: kind must be ode")
         return self
 
 

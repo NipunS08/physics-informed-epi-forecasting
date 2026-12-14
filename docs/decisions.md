@@ -883,3 +883,60 @@ countries.
   behaviour before mandates (mobility fell before lockdowns in 2020); measures came in bundles
   with vaccination and variant waves; nine countries give little cross-sectional variation; the
   stringency index measures policy on paper, not compliance.
+
+
+# Generation-time-aware transfer (rigour item 4)
+
+Question from review: the Step 7 ODE transferred worse to an unseen disease than the same network
+without physics (COVID 1.086). Does giving the model each disease's generation time fix that?
+Code: `physics_informed/generation.py`, `generation_time` in `cross_disease` models
+(`configs/backtest.yaml`), `make gen-dev`, `make gen-test`, tables in
+`evaluation/generation_results.py` (`reports/generation/RESULTS.md`).
+
+## 2026-12-14 · The network outputs weekly growth; each disease's ODE scales it by its generation time
+- **Found:** Step 7's shared output is g = log(R / R_flat). The same g means very different weekly
+  growth for flu (a generation of days) and dengue (weeks, through the mosquito), so a network
+  trained on two diseases outputs values that are the wrong size for the third.
+- **Done:** with `generation_time` set, the network's output is read as weekly growth r and
+  disease d's ODE gets g = T_d · r (then the same ±3 bound). For an epidemic growing at rate r
+  with generation time T, R = exp(rT), so log R moves by T per unit of r. Two sources of T_d,
+  fixed before any run: `model`, what each disease's own compartment model implies at the flat
+  start (the change in log β that moves 4-week growth by one unit per week: COVID 11.5 days,
+  flu 18.0, dengue 36.3; flu's is long because importation damps its growth), and `literature`,
+  published mean generation or serial intervals (COVID 5.0 days, Ferretti et al. 2020; flu 3.2,
+  US household study 2024; dengue 16, Aldstadt et al. 2012). With the model source a constant
+  output r gives every disease about r per week of growth (`tests/unit/test_generation.py`);
+  with published values it does not, since the models' own dynamics differ from the published
+  intervals. Nothing else changes: same encoder, inputs, training, seeds; Step 7 models and
+  their cache keys are untouched.
+- **Dev choice** (clean dev period, the rule of the rigour fixes): the source with the lower mean
+  leave-one-out score. Model 1.213 vs published 1.328 (Step 7 ODE 1.491, no physics 1.155), so
+  `model` was chosen and only it was run on the test period. On dev it helps COVID (1.60 → 1.04)
+  and flu (1.54 → 1.09) a lot and hurts dengue (1.34 → 1.51).
+
+## 2026-12-14 · Result: generation time fixes part of the transfer failure for COVID and flu, not dengue
+Test period, the network never saw the disease (relative MAE vs naive; ratios with 95%
+block-bootstrap intervals, `reports/generation/RESULTS.md`):
+
+| disease | Step 7 ODE | + generation time | no physics | gen. time / Step 7 | gen. time / no physics |
+|---|---|---|---|---|---|
+| COVID | 1.305 | 1.123 | 1.202 | 0.860 [0.82, 0.95] | 0.934 [0.88, 1.12] |
+| flu | 1.722 | 1.432 | 0.969 | 0.831 [0.72, 0.99] | 1.477 [1.27, 1.69] |
+| dengue | 0.998 | 1.112 | 0.862 | 1.114 [1.05, 1.18] | 1.290 [1.15, 1.48] |
+
+- Scaling by generation time makes the unseen-disease forecast 14% better for COVID and 17% for
+  flu, as the dev run said it would, and 11% worse for dengue, also as on dev. COVID is now no
+  worse than the no-physics network (0.93, interval including 1); flu and dengue are still well
+  behind it.
+- Trained on the disease, it changes nothing (ratios 0.98–1.00), so the scaling costs nothing
+  in-domain.
+- Few-shot dengue (pretrained on COVID and flu, used as is): 1.112 with generation time vs 1.005
+  for Step 7 at 8 weeks of history, 1.104 vs 0.998 at 26 weeks (ratio 1.11 [1.04, 1.18]); Chronos
+  stays best (0.91, 0.95).
+- Why dengue gets worse is a guess, not tested: dengue's generation time (36 days) multiplies the
+  network's output five-fold, so growth patterns learned on the faster diseases are amplified to
+  sizes dengue's seasonal curve rarely shows.
+- **Conclusion:** part of Step 7's transfer failure came from the diseases running on different
+  time scales, and putting the generation time into the ODE fixes that part for COVID and flu.
+  It does not make the physics transfer better than the same network without physics, except
+  possibly for COVID. The Step 7 conclusion stands, with this as the stated attempt to fix it.

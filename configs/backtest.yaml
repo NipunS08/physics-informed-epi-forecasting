@@ -190,6 +190,18 @@ cross_disease:
     xd_few26_tune:    { train: others, diseases: [dengue], few_shot: { history_weeks: 26, finetune_steps: 30 } }
     xd_few26_scratch: { train: self, diseases: [dengue], few_shot: { history_weeks: 26 } }
     xd_few26_chronos: { kind: chronos, diseases: [dengue], few_shot: { history_weeks: 26 } }
+    # Rigour item 4 (docs/decisions.md "Generation-time-aware transfer"): the network outputs
+    # weekly growth r and disease d's ODE gets log(R / R_flat) = T_d * r. T_d from each
+    # disease's own model (gtm) or published generation / serial intervals (gtl); the source
+    # is chosen on the dev period (mean leave-one-out score), then only the choice is tested.
+    xd_single_gtm: { train: self, generation_time: model }
+    xd_lodo_gtm:   { train: others, generation_time: model }
+    xd_single_gtl: { train: self, generation_time: literature }
+    xd_lodo_gtl:   { train: others, generation_time: literature }
+    xd_few8_zero_gtm:  { train: others, diseases: [dengue], generation_time: model, few_shot: { history_weeks: 8, finetune_steps: 0 } }
+    xd_few8_zero_gtl:  { train: others, diseases: [dengue], generation_time: literature, few_shot: { history_weeks: 8, finetune_steps: 0 } }
+    xd_few26_zero_gtm: { train: others, diseases: [dengue], generation_time: model, few_shot: { history_weeks: 26, finetune_steps: 0 } }
+    xd_few26_zero_gtl: { train: others, diseases: [dengue], generation_time: literature, few_shot: { history_weeks: 26, finetune_steps: 0 } }
 # Step 8 ablations of the Step 6 model (docs/decisions.md "Step 8"). Each ablation changes the
 # disease's neural_ode_tuned in the fields below and is expanded into single-seed variants
 # neural_ode_ab_<name>_s<k>, k = 0..seeds-1 (5 seeds for the main comparisons, 3 for the minor

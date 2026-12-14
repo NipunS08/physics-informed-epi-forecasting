@@ -221,9 +221,12 @@ def make_xd_net(
     n_diseases: int = 0,
     disease_embedding: int = 0,
     max_log_multiplier: float = 3.0,
+    generation_weeks: dict[int, float] | None = None,
 ) -> Any:
     """The torch module: (N, L, F) inputs -> (N, len(offsets)) predicted log changes of weekly
-    incidence. `specs`: ODE index -> spec of every disease the net may be run on."""
+    incidence. `specs`: ODE index -> spec of every disease the net may be run on.
+    `generation_weeks` (ODE index -> T): the network's output is weekly growth r and the ODE of
+    disease k gets g = T_k * r (rigour item 4); None: the output is g itself (Step 7)."""
     torch = _torch()
     from torchdiffeq import odeint
 
@@ -273,6 +276,10 @@ def make_xd_net(
                 self.register_buffer(f"flat_{k}", torch.as_tensor(beta))
                 self.register_buffer(f"lo_{k}", torch.as_tensor(np.asarray(sp.beta_lower)))
                 self.register_buffer(f"hi_{k}", torch.as_tensor(np.asarray(sp.beta_upper)))
+                if generation_weeks is not None:
+                    self.register_buffer(
+                        f"gen_{k}", torch.as_tensor(float(generation_weeks[k]), dtype=torch.float64)
+                    )
             self.register_buffer("t_grid", torch.arange(0.0, horizon_days + 1.0, 7.0))
 
         def encode(self, x: Any) -> tuple[Any, Any, Any]:
@@ -287,9 +294,10 @@ def make_xd_net(
                 enc_in.append(self.dis_emb(last[:, -2].round().long()))
             return self.enc(torch.cat(enc_in, dim=-1)), static, last[:, -1].round().long()
 
-        def log_multiplier(self, t: Any, h: Any, cal: Any) -> Any:
+        def log_multiplier(self, t: Any, h: Any, cal: Any, scale: Any = None) -> Any:
             """g(t) = log(R(t) / R_flat) for each row, given the latent h and the calendar of
-            week 0 (rotated to day t)."""
+            week 0 (rotated to day t). `scale`: the disease's generation time (the network's
+            output is then weekly growth), or None."""
             feats = [h, (t / horizon_days).expand(len(h), 1)]
             if use_calendar:
                 d = 2 * math.pi * t / 365.25
@@ -298,6 +306,8 @@ def make_xd_net(
                 rotated = [s0 * cos_d + c0 * sin_d, c0 * cos_d - s0 * sin_d]
                 feats.append(torch.stack(rotated, dim=-1))  # noqa: PD013
             raw = self.beta_net(torch.cat(feats, dim=-1)).squeeze(-1)
+            if scale is not None:
+                raw = raw * scale
             return bound * torch.tanh(raw / bound)
 
         def solve(self, k: int, h: Any, static: Any) -> Any:
@@ -313,11 +323,12 @@ def make_xd_net(
             n_ch = len(sp.channels)
             params = {p: v for p, v in sp.params.items() if p not in sp.channels}
             hid = h.shape[-1]
+            gen = getattr(self, f"gen_{k}") if generation_weeks is not None else None
 
             def rhs(t: Any, state: Any) -> Any:
                 y = state[:, :n_states].clamp(min=0.0)
                 hh = state[:, n_states : n_states + hid]
-                g = self.log_multiplier(t, hh, cal)
+                g = self.log_multiplier(t, hh, cal, gen)
                 b = flat[None, :] * torch.exp(g / n_ch)[:, None]
                 b = torch.maximum(torch.minimum(b, hi), lo)
                 p: dict[str, Any] = dict(params)
@@ -463,6 +474,7 @@ class CrossDiseaseODE(_Trained):
     max_log_multiplier: float = 3.0
     few_shot: FewShotConfig | None = None
     cache_dir: str | None = None
+    generation_weeks: dict[str, float] | None = None
     ode_index: dict[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -501,6 +513,11 @@ class CrossDiseaseODE(_Trained):
             n_diseases=len(inputs.disease_vocab),
             disease_embedding=self.disease_embedding,
             max_log_multiplier=self.max_log_multiplier,
+            generation_weeks=(
+                None
+                if self.generation_weeks is None
+                else {self.ode_index[d]: t for d, t in self.generation_weeks.items()}
+            ),
         )
 
     def fit_mixed(self, parts: dict[str, Windows], seed: int) -> _Fitted:
@@ -546,7 +563,7 @@ class CrossDiseaseODE(_Trained):
         h = hashlib.sha256()
         for a in (x, np.nan_to_num(y, nan=-999.0), groups):
             h.update(np.ascontiguousarray(a, dtype=np.float64).tobytes())
-        settings = (
+        settings: tuple[Any, ...] = (
             self.kind,
             self.use_calendar,
             self.location_embedding,
@@ -557,6 +574,8 @@ class CrossDiseaseODE(_Trained):
             self.settings.neural_ode.model_dump_json(),
             seed,
         )
+        if self.generation_weeks is not None:  # Step 7 cache keys unchanged
+            settings = (*settings, tuple(sorted(self.generation_weeks.items())))
         h.update(repr(settings).encode())
         return Path(self.cache_dir) / f"{h.hexdigest()[:32]}.pt"
 
