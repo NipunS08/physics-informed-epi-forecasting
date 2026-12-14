@@ -1,4 +1,4 @@
-.PHONY: lag lag-main lag-xd lag-all rigour step7-dev-clean install install-all install-baselines lint test test-network data data-offline coverage fit backtest baselines physics-informed step6-dev step6 beta-figure step7-dev step7 step7-results step8 step8-beta step8-results
+.PHONY: realtime-beta early-warning lag lag-main lag-xd lag-all rigour step7-dev-clean install install-all install-baselines lint test test-network data data-offline coverage fit backtest baselines physics-informed step6-dev step6 beta-figure step7-dev step7 step7-results step8 step8-beta step8-results
 install:      ; uv sync --extra dev
 install-all:  ; uv sync --extra dev --extra torch
 install-baselines: ; uv sync --extra dev --extra torch --extra baselines
@@ -63,3 +63,7 @@ lag:          ; $(MAKE) lag-main && $(MAKE) lag-xd
 # every lag run in order (Steps 6 and 8 first, then Step 7); ~17 h on 8 workers, resumable
 lag-all:      ; $(MAKE) lag-main LAG=1 && $(MAKE) lag-main LAG=2 && $(MAKE) lag-xd LAG=1 && $(MAKE) lag-xd LAG=2 && $(MAKE) rigour
 rigour:       ; uv run python -m epiforecast.evaluation.rigour
+# Rigour item 3: real-time beta(t) from the backtest's own per-block nets (3 seeds), then the
+# early-warning tables (reports/early_warning/RESULTS.md)
+realtime-beta: ; caffeinate -i uv run python -m epiforecast.physics_informed.realtime_beta --workers $(or $(WORKERS),8)
+early-warning: ; uv run python -m epiforecast.evaluation.early_warning

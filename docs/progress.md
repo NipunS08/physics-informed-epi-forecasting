@@ -587,3 +587,20 @@ Raised in review on 2026-12-13. Choices in `docs/decisions.md` ("Rigour fixes");
 
 Run cost: lag 1 and 2 reruns about 17 h wall-clock on 8 workers (including Mac sleep);
 `make rigour` about 3 min.
+
+# Rigour item 3 progress (early warning from β(t))
+
+Choices in `docs/decisions.md` ("Early warning"); tables in `reports/early_warning/RESULTS.md`.
+
+- [x] Real-time β(t): every retraining block's own network (3 seeds), run on the data as of
+  each week (`make realtime-beta`, 198 trained models, about 5 h on 3 workers while sharing the CPU with the lag runs)
+- [x] Peak and upturn events, rolling out-of-sample logistic models, AUC, Brier skill, block
+  bootstrap of the AUC gain, lead times at a 20% false-alarm rate (`make early-warning`)
+- [x] Season/weather control (week of year, temperature, humidity, rainfall)
+- [x] 4 new tests (`tests/unit/test_early_warning.py`): events, AUC, signals use only past
+  weeks, fits use only labels known at the time
+
+**Result:** β(t) adds to the case trend only where it carries the season (dengue peaks, flu
+upturns); given the week of year and weather, β adds nothing for any disease, question or
+horizon (AUC change −0.021 to +0.026, every interval including zero). β(t) is an
+interpretable summary, not an early-warning signal.
