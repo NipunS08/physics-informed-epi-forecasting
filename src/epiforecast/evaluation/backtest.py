@@ -257,6 +257,11 @@ def make_cross_model(
     trained = cfg.trained.model_copy(
         update={"seed": cfg.trained.seed if mc.seed is None else mc.seed}
     )
+    gen = None
+    if mc.generation_time is not None:
+        from epiforecast.physics_informed.generation import generation_weeks
+
+        gen = generation_weeks(mc.generation_time)
     return CrossDiseaseODE(
         mc.context_weeks or xd.context_weeks,
         cfg.horizons,
@@ -275,6 +280,7 @@ def make_cross_model(
         max_log_multiplier=xd.max_log_multiplier,
         few_shot=mc.few_shot,
         cache_dir=xd.cache_dir,
+        generation_weeks=gen,
     )
 
 
@@ -517,6 +523,8 @@ def job_key(job: GlobalJob, history: pd.DataFrame, cfg: BacktestConfig) -> str:
     elif job.model in cfg.cross_disease.models:
         own = cfg.cross_disease.model_dump(mode="json", exclude={"models"})
         own["model"] = cfg.cross_disease.models[job.model].model_dump(mode="json")
+        if own["model"]["generation_time"] is None:  # keys of the Step 7 / lag runs unchanged
+            del own["model"]["generation_time"]
     parts = {
         "job": [job.disease, job.model, [str(o.date()) for o in job.origins], job.countries]
         + ([str(job.train_at.date())] if job.train_at is not None else []),

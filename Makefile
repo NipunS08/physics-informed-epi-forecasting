@@ -1,4 +1,4 @@
-.PHONY: lag lag-main lag-xd lag-all rigour step7-dev-clean install install-all install-baselines lint test test-network data data-offline coverage fit backtest baselines physics-informed step6-dev step6 beta-figure step7-dev step7 step7-results step8 step8-beta step8-results
+.PHONY: gen-dev gen-test gen-results lag lag-main lag-xd lag-all rigour step7-dev-clean install install-all install-baselines lint test test-network data data-offline coverage fit backtest baselines physics-informed step6-dev step6 beta-figure step7-dev step7 step7-results step8 step8-beta step8-results
 install:      ; uv sync --extra dev
 install-all:  ; uv sync --extra dev --extra torch
 install-baselines: ; uv sync --extra dev --extra torch --extra baselines
@@ -63,3 +63,10 @@ lag:          ; $(MAKE) lag-main && $(MAKE) lag-xd
 # every lag run in order (Steps 6 and 8 first, then Step 7); ~17 h on 8 workers, resumable
 lag-all:      ; $(MAKE) lag-main LAG=1 && $(MAKE) lag-main LAG=2 && $(MAKE) lag-xd LAG=1 && $(MAKE) lag-xd LAG=2 && $(MAKE) rigour
 rigour:       ; uv run python -m epiforecast.evaluation.rigour
+# Rigour item 4: generation-time-aware transfer. Dev run of both sources (choose), then the
+# test run of the chosen source GT (model or literature) only, zero-shot and few-shot
+GT ?= model
+GEN_RUN = caffeinate -i env DYLD_FALLBACK_LIBRARY_PATH="$(TORCH_LIB)" .venv/bin/python -m epiforecast.cli backtest --workers 8 --no-figures --job-cache data/cache/gen_jobs
+gen-dev:      ; $(GEN_RUN) --dev-only --out reports/generation_dev --models naive xd_single xd_lodo xd_lodo_direct xd_single_gtm xd_lodo_gtm xd_single_gtl xd_lodo_gtl
+gen-test:     ; $(GEN_RUN) --test-only --out reports/generation --models naive xd_single xd_lodo xd_lodo_direct xd_single_gt$(if $(filter model,$(GT)),m,l) xd_lodo_gt$(if $(filter model,$(GT)),m,l) xd_few8_zero xd_few26_zero xd_few8_zero_gt$(if $(filter model,$(GT)),m,l) xd_few26_zero_gt$(if $(filter model,$(GT)),m,l)
+gen-results:  ; env DYLD_FALLBACK_LIBRARY_PATH="$(TORCH_LIB)" .venv/bin/python -m epiforecast.evaluation.generation_results
