@@ -624,3 +624,24 @@ sign of a common-shock violation. The best-controlled estimate is a 1–3% fall 
 weeks after a 10-point tightening, with intervals including zero once recent growth is
 controlled. The network learned the reverse (+1.6% β per 10 points): stringency is a marker of
 the epidemic state, which is why it helps the forecast.
+
+# Rigour item 4 progress (generation-time-aware transfer)
+
+Choices in `docs/decisions.md` ("Generation-time-aware transfer"); tables in
+`reports/generation/RESULTS.md` (`make gen-results`).
+
+- [x] `generation_time` option for the shared cross-disease ODE: the network outputs weekly
+  growth, each disease's ODE scales it by its generation time (`physics_informed/generation.py`)
+- [x] Two sources fixed before any run: model-implied (COVID 11.5 d, flu 18.0, dengue 36.3) and
+  published (5.0, 3.2, 16)
+- [x] Dev run of both on the clean dev period (`make gen-dev`, 215 jobs, 27 min): model-implied
+  chosen (mean leave-one-out 1.21 vs 1.33; Step 7 1.49)
+- [x] Test run of the chosen source, zero-shot and few-shot (`make gen-test`, 557 jobs, 113 min
+  of compute plus Mac sleep)
+- [x] 4 new tests (`tests/unit/test_generation.py`): values, config validation, constant output
+  gives the same weekly growth for every disease, published values do not
+
+**Result:** on a disease the network never saw, generation time cuts the error 14% for COVID and
+17% for flu and raises it 11% for dengue. The ODE still transfers worse than the no-physics
+network for flu (1.48) and dengue (1.29); for COVID it is now level (0.93, interval including
+1). The Step 7 conclusion stands.
