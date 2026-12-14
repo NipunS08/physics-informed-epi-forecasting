@@ -771,3 +771,55 @@ same lag; ratios with 95% block-bootstrap intervals.
 - **For the paper:** the claim that the models would have worked with data available at the time
   holds for a one-week publication delay; at two weeks the ensemble gain is no longer clear and
   dengue's NODE loses its edge. Revisions are not tested (no vintages).
+
+# Early warning (rigour item 3)
+
+Question from review: does a rise or fall of the learned β(t) warn of epidemic peaks and upturns
+earlier or better than simple case-trend signals, out of sample? Code:
+`physics_informed/realtime_beta.py` (`make realtime-beta`) and `evaluation/early_warning.py`
+(`make early-warning` → `reports/early_warning/RESULTS.md`).
+
+## 2026-12-13 · β is read as the model reported it at the time
+- **Done:** for every disease, every retraining block of the backtest and seeds 0–2 of the full
+  Step 6 model (`neural_ode_ab_full_s{k}`), the network trained at the block's first origin is
+  run at every Monday until the next block on the data as of that Monday, and records log β at
+  day 3.5 (now) and day 31.5 (the model's expectation four weeks ahead), mean over channels and
+  seeds (`reports/early_warning/beta_realtime.csv.gz`, 198 trained models).
+- **Why:** the β(t) figures of Step 8 come from one model trained on everything, i.e. with
+  hindsight. A warning signal has to be the one a forecaster would have seen that week.
+
+## 2026-12-13 · Events, questions and the test fixed before any result
+- **Events** (labels only, from the observed series with hindsight; smoothed log(1 + cases),
+  centred 3-week mean): a *peak* is a 2-week local maximum with a rise and a fall of at least
+  log 1.5 within 8 weeks and a count of at least 10; an *upturn* is a 2-week local minimum
+  followed by a rise of at least log 2 within 8 weeks.
+- **Questions** at each week and country: while cases rise, will a peak come within H weeks;
+  while they do not, will an upturn come within H weeks. H = 4 (main) and 8.
+- **Signals** from weeks before t only: case trend (1-, 2-, 4-week growth, acceleration, level
+  vs the trailing 52-week maximum); β (log β now, its 2- and 4-week change, the model's expected
+  change over the next 4 weeks); and, added as a control once the first results showed β
+  helping only for the seasonal diseases, the season and weather the network itself reads (week
+  of year, last week's temperature, humidity and rainfall).
+- **Test:** a ridge logistic regression per disease and question, refitted every 13 weeks on
+  weeks whose labels were already known (12 weeks of label delay), scored on test weeks only.
+  AUC, Brier skill, the AUC gain of adding β with a moving-block bootstrap interval (8-week
+  blocks), and the lead before each test peak at a 20% false-alarm threshold.
+- **Why:** a β that is "useful in hindsight" proves nothing; only a prospective comparison with
+  cheap signals does. The season control was added after seeing results, which is stated here;
+  it can only remove an apparent gain, not create one.
+
+## 2026-12-13 · Result: β is not an early-warning signal beyond the season it carries
+- The real-time β peaks a median of 4 (COVID), 8 (flu) and 9 (dengue) weeks before case peaks,
+  but this is not a usable lead: the β peak is dated with hindsight, and in any SIR-type model
+  transmission turns down before incidence does.
+- Prospectively, adding β to the case trend does not improve peak warnings for COVID or flu (AUC
+  change −0.006, −0.003). It does for dengue at 4 weeks (+0.137 [+0.016, +0.251]) and for flu
+  upturns (+0.041 [+0.009, +0.068]; 8 weeks +0.045 [+0.017, +0.075]).
+- Every one of those gains disappears once the case trend is given the week of year and weather:
+  β then changes the AUC by −0.021 to +0.026 for every disease, question and horizon, with every interval
+  including zero (e.g. dengue peaks +0.003 [−0.029, +0.032], flu upturns −0.004 [−0.018,
+  +0.009]). Season and weather alone do as well as or better than β alone (flu upturns 0.720 vs
+  0.671; dengue peaks 0.674 vs 0.657).
+- **Conclusion:** the learned β(t) carries the seasonal driver well, but it does not warn of
+  peaks or upturns any better than the calendar, the weather and the recent case trend. The paper
+  should present β(t) as an interpretable summary, not as an early-warning indicator.
