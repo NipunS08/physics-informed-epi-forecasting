@@ -275,7 +275,7 @@ def with_tuned_and_ensembles(fc: pd.DataFrame, rebuild: bool) -> pd.DataFrame:
                 index=[*KEYS, "target_week", "observed"], columns="model", values="point"
             )
             p = p.dropna(subset=seeds)
-            pt = np.expm1(np.log1p(p[seeds].clip(lower=0)).mean(axis=1))
+            pt = pd.Series(np.expm1(np.log1p(p[seeds].clip(lower=0)).mean(axis=1)), index=p.index)
             t = pt.rename("point").reset_index().assign(model="neural_ode_tuned")
             parts.append(t)
     fc = pd.concat(parts, ignore_index=True)

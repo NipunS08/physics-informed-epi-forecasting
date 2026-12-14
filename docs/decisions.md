@@ -771,3 +771,115 @@ same lag; ratios with 95% block-bootstrap intervals.
 - **For the paper:** the claim that the models would have worked with data available at the time
   holds for a one-week publication delay; at two weeks the ensemble gain is no longer clear and
   dengue's NODE loses its edge. Revisions are not tested (no vintages).
+
+# Early warning (rigour item 3)
+
+Question from review: does a rise or fall of the learned β(t) warn of epidemic peaks and upturns
+earlier or better than simple case-trend signals, out of sample? Code:
+`physics_informed/realtime_beta.py` (`make realtime-beta`) and `evaluation/early_warning.py`
+(`make early-warning` → `reports/early_warning/RESULTS.md`).
+
+## 2026-12-13 · β is read as the model reported it at the time
+- **Done:** for every disease, every retraining block of the backtest and seeds 0–2 of the full
+  Step 6 model (`neural_ode_ab_full_s{k}`), the network trained at the block's first origin is
+  run at every Monday until the next block on the data as of that Monday, and records log β at
+  day 3.5 (now) and day 31.5 (the model's expectation four weeks ahead), mean over channels and
+  seeds (`reports/early_warning/beta_realtime.csv.gz`, 198 trained models).
+- **Why:** the β(t) figures of Step 8 come from one model trained on everything, i.e. with
+  hindsight. A warning signal has to be the one a forecaster would have seen that week.
+
+## 2026-12-13 · Events, questions and the test fixed before any result
+- **Events** (labels only, from the observed series with hindsight; smoothed log(1 + cases),
+  centred 3-week mean): a *peak* is a 2-week local maximum with a rise and a fall of at least
+  log 1.5 within 8 weeks and a count of at least 10; an *upturn* is a 2-week local minimum
+  followed by a rise of at least log 2 within 8 weeks.
+- **Questions** at each week and country: while cases rise, will a peak come within H weeks;
+  while they do not, will an upturn come within H weeks. H = 4 (main) and 8.
+- **Signals** from weeks before t only: case trend (1-, 2-, 4-week growth, acceleration, level
+  vs the trailing 52-week maximum); β (log β now, its 2- and 4-week change, the model's expected
+  change over the next 4 weeks); and, added as a control once the first results showed β
+  helping only for the seasonal diseases, the season and weather the network itself reads (week
+  of year, last week's temperature, humidity and rainfall).
+- **Test:** a ridge logistic regression per disease and question, refitted every 13 weeks on
+  weeks whose labels were already known (12 weeks of label delay), scored on test weeks only.
+  AUC, Brier skill, the AUC gain of adding β with a moving-block bootstrap interval (8-week
+  blocks), and the lead before each test peak at a 20% false-alarm threshold.
+- **Why:** a β that is "useful in hindsight" proves nothing; only a prospective comparison with
+  cheap signals does. The season control was added after seeing results, which is stated here;
+  it can only remove an apparent gain, not create one.
+
+## 2026-12-13 · Result: β is not an early-warning signal beyond the season it carries
+- The real-time β peaks a median of 4 (COVID), 8 (flu) and 9 (dengue) weeks before case peaks,
+  but this is not a usable lead: the β peak is dated with hindsight, and in any SIR-type model
+  transmission turns down before incidence does.
+- Prospectively, adding β to the case trend does not improve peak warnings for COVID or flu (AUC
+  change −0.006, −0.003). It does for dengue at 4 weeks (+0.137 [+0.016, +0.251]) and for flu
+  upturns (+0.041 [+0.009, +0.068]; 8 weeks +0.045 [+0.017, +0.075]).
+- Every one of those gains disappears once the case trend is given the week of year and weather:
+  β then changes the AUC by −0.021 to +0.026 for every disease, question and horizon, with every interval
+  including zero (e.g. dengue peaks +0.003 [−0.029, +0.032], flu upturns −0.004 [−0.018,
+  +0.009]). Season and weather alone do as well as or better than β alone (flu upturns 0.720 vs
+  0.671; dengue peaks 0.674 vs 0.657).
+- **Conclusion:** the learned β(t) carries the seasonal driver well, but it does not warn of
+  peaks or upturns any better than the calendar, the weather and the recent case trend. The paper
+  should present β(t) as an interpretable summary, not as an early-warning indicator.
+
+# Lockdown confounding (rigour item 5)
+
+Question from review: the COVID model reads the stringency index, and removing it costs 12%
+(Step 8). Is that a lockdown effect, or is stringency a marker of the epidemic (governments
+tighten when cases rise)? Code: `evaluation/lockdown.py` (`make lockdown` →
+`reports/lockdown/RESULTS.md`). COVID only, 2020-03 to 2022-12 (stringency coverage), nine
+countries.
+
+## 2026-12-13 · Three designs, fixed before results, each with its known weakness
+- **Lagged policy:** case growth over weeks t+1..t+3 regressed on stringency in week t, at three
+  levels of control (none; country and week fixed effects; plus recent growth, its change, the
+  case level and vaccination), in levels and in changes (change of growth on change of
+  stringency), each on all countries, without China (zero-COVID is a different regime) and
+  from 2020-06 (after the first, synchronised lockdowns). A second outcome is the change of the
+  real-time β (item 3), which removes the effect of the case level through the model's state.
+  Intervals: moving-block bootstrap over weeks (blocks of 8), keeping each week's cross-section
+  together. *Weakness:* governments act on information the controls do not contain.
+- **Event study:** a tightening or loosening is a change of at least 15 points within 2 weeks
+  with none in the 8 weeks before; growth is measured relative to the mean of the other
+  countries that week, from 6 weeks before to 8 after. *Weakness:* 17 and 14 events; pre-trends
+  show the selection directly.
+- **IV-style:** stringency instrumented by the mean stringency of the other eight countries
+  that week (policy diffusion), with country fixed effects, recent growth and vaccination (no
+  week effects, since the instrument is mostly a common shock). *Weakness:* the exclusion
+  restriction fails if the other countries tighten because of the same global waves (variants,
+  winter), which also raise growth here.
+- **What the network learned:** the change of the model's log β when stringency is raised by 10
+  points with everything else fixed, on every COVID country-week, for seeds 0–2 trained at the
+  last COVID block.
+
+## 2026-12-13 · Result: no credible lockdown effect can be identified here; the model learned the reverse
+- Lagged policy, case growth: the sign depends on the specification. Levels: +0.015 per 10
+  points without controls, +0.052 [+0.016, +0.064] with full controls, but +0.008 [−0.016,
+  +0.026] without China. Changes: −0.035 [−0.117, +0.005] without controls (−0.094 without
+  China), +0.030 [−0.026, +0.045] with full controls.
+- Lagged policy, real-time β: the clearest within-country pattern. A 10-point tightening is
+  followed by a 2.3% fall of β over the next three weeks (−0.023 [−0.041, −0.010]; −0.025
+  without China), 1.4% with fixed effects (−0.014 [−0.030, −0.001]), and 1% with full controls
+  (−0.010 [−0.019, +0.007], interval includes zero).
+- Event study: loosening follows 3–4 weeks of *lower* growth than the other countries (−0.24,
+  −0.17, −0.14), i.e. governments loosen when the epidemic is already falling; the pre/post
+  change is +0.107 [−0.010, +0.227]. Tightening: −0.058 [−0.321, +0.172]. Neither separates
+  the policy from the trend that triggered it.
+- IV: +0.063 per 10 points, first-stage F 743. The positive sign is what a common-shock
+  violation of the exclusion restriction produces (countries tighten together in global waves,
+  which also raise growth); it is not a credible causal estimate.
+- The network: +0.016 log β per 10 points (seeds +0.011 to +0.021; 2020 +0.012, 2021 +0.014,
+  2022 +0.022; lower β in only 11% of country-weeks). It has learned stringency as a marker of
+  rising transmission, which is also why removing it costs accuracy (Step 8): it is a useful
+  forecasting input because it is a response to the epidemic.
+- **Conclusion:** with nine countries and weekly reported cases, the data cannot separate the
+  effect of measures from the reasons they were taken. The best-controlled estimates are a 1–3%
+  fall of transmission in the three weeks after a 10-point tightening, with intervals that
+  include zero once recent growth is controlled. The paper should say the model uses stringency
+  as a signal of the epidemic state, not that it estimates a lockdown effect.
+- **Limits:** case counts depend on testing, which itself changed with policy; people changed
+  behaviour before mandates (mobility fell before lockdowns in 2020); measures came in bundles
+  with vaccination and variant waves; nine countries give little cross-sectional variation; the
+  stringency index measures policy on paper, not compliance.

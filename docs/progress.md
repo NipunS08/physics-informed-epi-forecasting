@@ -587,3 +587,40 @@ Raised in review on 2026-12-13. Choices in `docs/decisions.md` ("Rigour fixes");
 
 Run cost: lag 1 and 2 reruns about 17 h wall-clock on 8 workers (including Mac sleep);
 `make rigour` about 3 min.
+
+# Rigour item 3 progress (early warning from β(t))
+
+Choices in `docs/decisions.md` ("Early warning"); tables in `reports/early_warning/RESULTS.md`.
+
+- [x] Real-time β(t): every retraining block's own network (3 seeds), run on the data as of
+  each week (`make realtime-beta`, 198 trained models, about 5 h on 3 workers while sharing the CPU with the lag runs)
+- [x] Peak and upturn events, rolling out-of-sample logistic models, AUC, Brier skill, block
+  bootstrap of the AUC gain, lead times at a 20% false-alarm rate (`make early-warning`)
+- [x] Season/weather control (week of year, temperature, humidity, rainfall)
+- [x] 4 new tests (`tests/unit/test_early_warning.py`): events, AUC, signals use only past
+  weeks, fits use only labels known at the time
+
+**Result:** β(t) adds to the case trend only where it carries the season (dengue peaks, flu
+upturns); given the week of year and weather, β adds nothing for any disease, question or
+horizon (AUC change −0.021 to +0.026, every interval including zero). β(t) is an
+interpretable summary, not an early-warning signal.
+
+# Rigour item 5 progress (lockdown confounding)
+
+Choices in `docs/decisions.md` ("Lockdown confounding"); tables in `reports/lockdown/RESULTS.md`
+(`make lockdown`, about 3 min with the learned effect cached).
+
+- [x] Lagged policy regressions: levels and changes, three levels of control, three samples,
+  case growth and real-time β as outcomes, week-block bootstrap
+- [x] Event study of tightening and loosening relative to the other countries
+- [x] IV-style 2SLS with the other countries' mean stringency
+- [x] The network's learned partial effect of stringency (3 seeds)
+- [x] 2 new tests (`tests/unit/test_lockdown.py`): fixed effects and 2SLS recover a known
+  effect under confounding; event detection
+
+**Result:** no credible lockdown effect can be identified from nine countries' weekly cases; the
+sign depends on the specification, loosening follows falling growth, and the IV estimate has the
+sign of a common-shock violation. The best-controlled estimate is a 1–3% fall of β in the three
+weeks after a 10-point tightening, with intervals including zero once recent growth is
+controlled. The network learned the reverse (+1.6% β per 10 points): stringency is a marker of
+the epidemic state, which is why it helps the forecast.
