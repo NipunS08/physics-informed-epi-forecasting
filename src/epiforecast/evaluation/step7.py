@@ -21,6 +21,7 @@ import pandas as pd
 
 from epiforecast import paths
 from epiforecast.evaluation.config import BacktestConfig, load_backtest_config
+from epiforecast.evaluation.periods import period_labels
 
 KEYS = ["disease", "location", "origin", "horizon"]
 REFERENCE_MODELS = ("neural_ode_tuned", "chronos", "timesfm", "lightgbm")
@@ -98,11 +99,14 @@ def bootstrap_ratio(
 
 
 def period(c: pd.DataFrame, cfg: BacktestConfig, disease: str, which: str) -> pd.DataFrame:
+    """Rows of `c` in period `which` (all, dev or test; see ``periods``: dev targets end by
+    dev_end, boundary rows are in neither)."""
     end = cfg.diseases[disease].dev_end
     if which == "all" or end is None:
         return c
-    before = pd.to_datetime(c["origin"]) < pd.Timestamp(end)
-    return c[before] if which == "dev" else c[~before]
+    lab = period_labels(c["origin"], c["target_week"], end)
+    out: pd.DataFrame = c[lab == which]
+    return out
 
 
 def _fmt(v: float, digits: int = 3) -> str:

@@ -555,3 +555,35 @@ Ensembles (Step 6 forecasts, test period):
 
 Run cost: one seed of the full model for all three diseases 17 min; whole Step 8 run 5.0 h on
 8 workers (2,316 jobs), β figures 7 min; `make step8-results` about 2 min.
+
+# Rigour fixes progress (dev/test boundary, reporting delays)
+
+Raised in review on 2026-12-13. Choices in `docs/decisions.md` ("Rigour fixes"); tables in
+`reports/rigour/RESULTS.md` (`make rigour`).
+
+- [x] Dev targets end by `dev_end`; boundary cells used for nothing (`evaluation/periods.py`)
+- [x] Dev runs read no week after each disease's own `dev_end`, for any disease (`dev_panel`)
+- [x] Step 6 dev choices re-made on the rescored dev forecasts: all unchanged
+- [x] Step 7 dev run redone under the new rules (`reports/step7_dev_clean`): all choices unchanged
+- [x] Headline test comparisons on the strict test set (without the 27 shared COVID weeks)
+- [x] "Retrospective backtest" wording; vintages looked for and not obtainable
+- [x] `--test-only` and `--reporting-lag k`; lag 1 and 2 reruns of the Step 6 and 8 models and
+  the Step 7 transfer comparison (`reports/lag/`)
+- [x] 7 new tests (`tests/unit/test_rigour.py`): period labels, the 27-pair overlap, dev panel,
+  test-only training blocks, test-only reproduces the full run, withheld weeks are never read
+
+## What the checks show (2026-12-13)
+
+1. **The boundary fix changes no choice and no conclusion.** Every headline ratio moves by at
+   most 0.002 (transfer ratio 1.086 → 1.087). A second leak was larger, Step 7 dev runs training
+   on other diseases' test weeks, but closing it also left every choice the same.
+2. **A one-week reporting delay leaves the conclusions intact.** The NODE + foundation-model
+   ensemble beats the foundation models alone in all three diseases (0.96 each, intervals
+   excluding 1), as at lag 0.
+3. **At two weeks the advantages narrow.** The ensemble gain is 0.97–0.99 with intervals
+   including 1, and dengue's tuned NODE falls behind Chronos (1.15).
+4. **The physics findings are unchanged by delay:** physics off vs on stays near 1, and the ODE
+   still transfers worse than the no-physics network to a disease it never saw.
+
+Run cost: lag 1 and 2 reruns about 17 h wall-clock on 8 workers (including Mac sleep);
+`make rigour` about 3 min.

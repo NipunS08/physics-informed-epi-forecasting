@@ -694,3 +694,80 @@ variants, the job cache in `evaluation/backtest.py`, tables in `evaluation/step8
 - **Why:** the paper's interpretability claim is that β(t) tracks known drivers; the seed range
   shows which features are learned rather than noise. The figure is in-sample (the weights saw
   the history up to the training origin), stated in the caption.
+
+# Rigour fixes (dev/test boundary, reporting delays)
+
+Raised in review on 2026-12-13, before the paper. Code: `evaluation/periods.py` (the boundary),
+`--dev-only` / `--test-only` / `--reporting-lag` in `epiforecast backtest`, tables in
+`evaluation/rigour.py` (`make rigour` → `reports/rigour/RESULTS.md`), tests in
+`tests/unit/test_rigour.py`.
+
+## 2026-12-13 · Dev targets must end by dev_end; dev runs read no test weeks of any disease
+- **Found:** the dev period was defined by forecast origin (origin before `dev_end`), so the last
+  dev origins' 2–4-week-ahead targets fell after `dev_end`. For COVID (weekly origins) 27
+  location × target-week pairs (3 weeks × 9 countries) were scored in both periods. Checking the
+  rest of the protocol found a second, larger path: Step 7 models train on other diseases cut at
+  the origin, so the COVID dev runs (origins 2020–21) trained on flu weeks from 2015–21 and dengue
+  weeks from 2017–21, both those diseases' test periods, and the dengue dev runs (2015–16)
+  trained on flu's 2015–16 test weeks. The input and few-shot choices of Step 7 were made on
+  those runs.
+- **Done:** (1) a dev forecast now needs its origin before `dev_end` *and* its target week to
+  have ended by it (`week_start + 7 days <= dev_end`); dev origins with later targets are a
+  *boundary* used for nothing; test is unchanged (origins on or after `dev_end`). (2) A
+  `--dev-only` run reads only weeks that ended by each disease's own `dev_end`, as inputs, as
+  training data of other diseases and as targets (`periods.dev_panel`). (3) Every dev choice of
+  Steps 6 and 7 was re-made under these rules with the rule fixed at the time (Step 6: rescoring
+  the saved dev forecasts, since single-disease models read nothing after the origin; Step 7: a
+  new dev run, `make step7-dev-clean`, into `reports/step7_dev_clean`). Step 5's one design choice
+  (flat start) was a priori, and Step 8 chose nothing.
+- **Why:** a setting chosen on cells that are also test cells, or on models that learned from
+  test-period data, leaks test performance into the model, however slightly.
+
+## 2026-12-13 · "Retrospective backtest"; reporting delays simulated by withholding weeks
+- **Found:** every origin reads the latest *revised* series cut at the origin, with no delay. A
+  forecaster at the time had neither: the last week or two were not yet published, and early
+  values were revised later. Archived vintages were looked for and are not obtainable: the WHO
+  COVID series comes through the OWID catalogue, which serves only the latest file; FluNet and
+  OpenDengue keep no archive; JHU's daily snapshots exist but are a different upstream.
+- **Done:** the evaluation is called a *retrospective backtest* (README, report headers).
+  `--reporting-lag k` withholds the `k` most recent complete weeks at every origin, case counts
+  and covariates alike, for training and for the forecast; the naive forecast is lagged too (its
+  "last week" is `k` weeks older). Horizon 1 is still the week starting at the origin, so at lag
+  `k` every forecast reaches `k` weeks further past the last data. Lag 1 and 2 reruns use the
+  test origins only (`--test-only`) with the full run's training blocks (`GlobalJob.train_at`),
+  so a lag-0 test-only run reproduces the saved forecasts (`tests/unit/test_rigour.py`). The
+  3-seed tuned model is rebuilt from seeds 0–2 of `neural_ode_ab_full` (matches the saved one to
+  about 1e-6) and the ensembles from their members.
+- **Scope, for run cost:** Steps 6 and 8 at both lags (Step 8 physics on/off with 5 seeds at lag
+  1 and 3 at lag 2); Step 7 only the comparison raised in review, physics vs no physics on a
+  disease the model never saw (`xd_lodo`, `xd_lodo_direct`), at both lags. The whole set took
+  about 17 h wall-clock (`make lag-all`, resumable via `data/cache/lag_jobs`).
+- **Why:** withholding weeks captures publication delay, the larger effect for weekly
+  forecasting, but not revisions: a real-time forecaster also saw first-release values that were
+  later corrected (often upward). The lag results are therefore an optimistic bound on real-time
+  accuracy, and every claim of "would have worked at the time" is limited to that.
+
+## 2026-12-13 · Rigour results: no conclusion changes; two narrow at 2 weeks
+Full tables in `reports/rigour/RESULTS.md`. Relative MAE is against the naive forecast with the
+same lag; ratios with 95% block-bootstrap intervals.
+- **Boundary:** every Step 6 and Step 7 choice is the same under the new rule. On the strict test
+  set without the 27 shared COVID weeks every headline ratio moves by at most 0.002 (transfer
+  ratio 1.086 → 1.087). The Step 7 COVID leave-one-out dev score rises from 1.02 to 1.60 once the
+  model no longer trains on flu and dengue test weeks, but the ranking of candidates is unchanged.
+- **Every model loses about the same to the delay:** against the lag-0 naive forecast, error
+  grows by 25–29% at lag 1 and 48–52% at lag 2 for the naive forecast, and by 20–37% and
+  42–66% for the others (87% at lag 2 for the single-seed COVID NODE, which the 3-seed model
+  avoids), so relative rankings mostly hold.
+- **NODE + foundation models vs foundation models alone** (the main positive result): 0.963,
+  0.964, 0.958 at lag 1 (all three intervals exclude 1), 0.972 [0.93, 1.04], 0.979 [0.96, 1.00],
+  0.993 [0.95, 1.03] at lag 2. The gain survives one week of delay and shrinks at two.
+- **Tuned NODE vs single baselines:** unchanged in direction at lag 1 (COVID 0.95 vs Chronos,
+  0.88 vs LightGBM; flu 1.08 vs Chronos). At lag 2 dengue's tuned NODE falls behind Chronos (1.15
+  [1.01, 1.31], 1.05 at lag 0) and the COVID advantage over Chronos disappears (1.01).
+- **Physics off vs on (Step 8):** still no evidence that the ODE helps: 1.024, 0.988, 1.015 at
+  lag 1 and 1.051, 0.977, 0.960 at lag 2, every interval including 1.
+- **Transfer to an unseen disease, physics vs no physics:** the ODE still transfers worse at both
+  lags: COVID 1.104 and 1.243, flu 2.009 and 1.586, dengue 1.212 and 1.077 [0.93, 1.34].
+- **For the paper:** the claim that the models would have worked with data available at the time
+  holds for a one-week publication delay; at two weeks the ensemble gain is no longer clear and
+  dengue's NODE loses its edge. Revisions are not tested (no vintages).
