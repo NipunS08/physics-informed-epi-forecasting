@@ -1,5 +1,5 @@
 """Open-Meteo historical archive (ERA5) -> weekly population-weighted temperature / rainfall,
-and (Step 6, source ``weather_humidity``) specific humidity from daily dew point and surface
+and (a tuning input, source ``weather_humidity``) specific humidity from daily dew point and surface
 pressure."""
 
 from __future__ import annotations
@@ -174,7 +174,7 @@ def specific_humidity(dew_point_c: pd.Series, pressure_hpa: pd.Series) -> pd.Ser
 
 
 class HumidityLoader(WeatherLoader):
-    """Step 6: weekly mean specific humidity (g/kg), the humidity measure linked to influenza
+    """Tuning input: weekly mean specific humidity (g/kg), the humidity measure linked to influenza
     transmission (Shaman & Kohn 2009). Cached separately from the temperature / rainfall files
     so adding it needs no refetch of those."""
 

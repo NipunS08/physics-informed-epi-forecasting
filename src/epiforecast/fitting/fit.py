@@ -1,7 +1,7 @@
 """Fit a disease model to one location's weekly series with solve_ivp + least_squares.
 
 ``fit_window`` is causal: it reads only the weeks inside the window it is given. A window's
-data comes from ``window_data``, which slices the panel by ``week_start``; Step 3's rolling
+data comes from ``window_data``, which slices the panel by ``week_start``; the backtest's rolling
 backtest calls the same function on ``filter_as_of`` output.
 """
 

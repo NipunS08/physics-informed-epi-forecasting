@@ -1,4 +1,4 @@
-"""Step 4 baselines that see every location of a disease at once.
+"""Learned baselines that see every location of a disease at once.
 
 - Trained here: ``lightgbm`` (one direct model per horizon on lagged log values), ``lstm`` and
   ``patchtst`` (small torch networks with a direct multi-horizon head). Each is trained from
@@ -72,7 +72,7 @@ class _WindowPredictor:
     max_staleness_weeks: int
     min_obs: int
     note: str = ""
-    covariates: tuple[str, ...] | None = None  # Step 5: also build covariate windows
+    covariates: tuple[str, ...] | None = None  # neural ODE: also build covariate windows
 
     def predict(self, requests: Sequence[Request]) -> list[Forecast]:
         out: list[Forecast | None] = [None] * len(requests)
@@ -125,7 +125,7 @@ class _Trained:
 
     @property
     def input_covariates(self) -> tuple[str, ...] | None:
-        """Covariate columns the windows carry (None: target only, as in Step 4)."""
+        """Covariate columns the windows carry (None: target only, as for the learned baselines)."""
         return None
 
     def _predictor(self, regressor: _Regressor | None, note: str = "") -> _WindowPredictor:
@@ -300,7 +300,7 @@ def train_net(
     clip_grad: float | None = None,
 ) -> Any:
     """AdamW on the L1 loss over observed targets (NaN targets are masked). `clip_grad`:
-    optional max gradient norm (Step 5)."""
+    optional max gradient norm (used by the neural ODE)."""
     torch = _torch()
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(seed)

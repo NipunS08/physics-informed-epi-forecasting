@@ -83,7 +83,7 @@ def weather_json(lat: float, lon: float, start: str, end: str, *, offset: float 
 
 
 def humidity_json(lat: float, lon: float, start: str, end: str, *, offset: float = 0.0) -> bytes:
-    """Open-Meteo-shaped daily dew point and surface pressure (Step 6 humidity source)."""
+    """Open-Meteo-shaped daily dew point and surface pressure (tuning humidity source)."""
     days = pd.date_range(start, end, freq="D")
     doy = days.day_of_year.to_numpy()
     dew = 12.0 + offset + 4.0 * np.sin(2 * np.pi * doy / 365.25)
@@ -100,7 +100,7 @@ def humidity_json(lat: float, lon: float, start: str, end: str, *, offset: float
 
 
 def covariants_json() -> bytes:
-    """CoVariants-shaped clade counts for BRA and MEX (Step 6 variant source)."""
+    """CoVariants-shaped clade counts for BRA and MEX (tuning variant source)."""
     weeks = pd.date_range("2021-11-01", periods=12, freq="14D")
     counts = {
         "week": [w.strftime("%Y-%m-%d") for w in weeks],

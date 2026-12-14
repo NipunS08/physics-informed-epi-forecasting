@@ -1,4 +1,4 @@
-"""Step 6c: ensembles of saved point forecasts.
+"""Ensembles of saved point forecasts.
 
 An ensemble forecast for (disease, location, origin, horizon) combines the point forecasts its
 members made for that cell; it exists only where every member has a finite point. ``equal``

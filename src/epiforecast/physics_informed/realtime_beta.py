@@ -1,9 +1,9 @@
-"""Real-time beta(t) for the early-warning test (rigour item 3, docs/decisions.md
+"""Real-time beta(t) for the early-warning test (early-warning check, docs/decisions.md
 "Early warning").
 
-Step 8's beta figures are in-sample: one net per seed trained at the last origin reads every
+The ablations' beta figures are in-sample: one net per seed trained at the last origin reads every
 week of history. Here beta is what the backtest's own model would have reported *at the time*.
-For each disease the Step 6 tuned model's seeds (``neural_ode_ab_full_s<k>``) are trained
+For each disease the tuned model's seeds (``neural_ode_ab_full_s<k>``) are trained
 exactly as in the backtest, at the first origin of every retraining block, on the as-of panel.
 Then for every week t from that origin until the next block's (weekly, even where forecast
 origins are every 4 weeks), each country's forecast window as of t (the weeks that ended

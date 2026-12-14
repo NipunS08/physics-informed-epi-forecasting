@@ -1,4 +1,4 @@
-"""Step 2 fitting: observation model, solver, fitter, forecast (T-FIT-*).
+"""Physics-baseline fitting: observation model, solver, fitter, forecast (T-FIT-*).
 
 The legacy-audit items fixed here (docs/legacy_audit.md):
 - L6 (incidence treated as prevalence, negative S): T-FIT-2.

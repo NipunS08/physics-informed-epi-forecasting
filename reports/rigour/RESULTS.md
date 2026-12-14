@@ -1,10 +1,10 @@
 # Rigour fixes: dev/test boundary and reporting delays
 
-## 1. Dev/test boundary: Step 6 choices re-made
+## 1. Dev/test boundary: tuning choices re-made
 
 | disease | stage | candidate | dev rel. MAE, old rule | new rule | choice |
 |---|---|---|---|---|---|
-| covid | A | Step 5 neural ODE | 1.307 | 1.348 |  |
+| covid | A | base neural ODE | 1.307 | 1.348 |  |
 | covid | A | + variant share | 1.491 | 1.552 |  |
 | covid | A | + per-country vector | 1.260 | 1.299 | **chosen** |
 | covid | B | stage A choice | 1.224 | 1.262 |  |
@@ -12,7 +12,7 @@
 | covid | B | shorter window | 1.364 | 1.416 |  |
 | covid | B | longer window | 1.222 | 1.259 | **chosen** |
 | covid |  | dev cells | 2088 | 1998 |  |
-| flu | A | Step 5 neural ODE | 0.956 | 0.960 |  |
+| flu | A | base neural ODE | 0.956 | 0.960 |  |
 | flu | A | + humidity | 0.923 | 0.930 | **chosen** |
 | flu | A | + per-country vector | 0.966 | 0.973 |  |
 | flu | B | stage A choice | 0.893 | 0.901 |  |
@@ -20,7 +20,7 @@
 | flu | B | shorter window | 0.870 | 0.869 | **chosen** |
 | flu | B | longer window | 0.895 | 0.902 |  |
 | flu |  | dev cells | 1902 | 1868 |  |
-| dengue | A | Step 5 neural ODE | 1.064 | 1.057 |  |
+| dengue | A | base neural ODE | 1.064 | 1.057 |  |
 | dengue | A | + per-country vector | 1.057 | 1.051 | **chosen** |
 | dengue | B | stage A choice | 1.051 | 1.044 |  |
 | dengue | B | hidden 64 | 1.121 | 1.116 |  |
@@ -28,9 +28,9 @@
 | dengue | B | longer window | 1.023 | 1.016 | **chosen** |
 | dengue |  | dev cells | 256 | 253 |  |
 
-Every Step 6 choice unchanged: **True**.
+Every tuning choice unchanged: **True**.
 
-## 1. Dev/test boundary: Step 7 choices re-made
+## 1. Dev/test boundary: cross-disease choices re-made
 
 | run | candidate | single COVID | LODO COVID | single flu | LODO flu | single dengue | LODO dengue | mean |
 |---|---|---|---|---|---|---|---|---|
@@ -48,7 +48,7 @@ Every Step 6 choice unchanged: **True**.
 | old | 1.074 | 1.150 | 1.166 | 1.208 | 1.386 | 2088 |
 | new | 1.101 | 1.283 | 1.290 | 1.309 | 1.429 | 1998 |
 
-Every Step 7 choice unchanged: **True**.
+Every cross-disease choice unchanged: **True**.
 
 ## 1. Dev/test boundary: headline test comparisons
 
@@ -68,8 +68,8 @@ Every Step 7 choice unchanged: **True**.
 | physics / no physics, never saw it | test without shared target weeks | 1.087 [1.03, 1.24] | 1.777 [1.59, 1.97] | 1.158 [1.04, 1.31] |
 | physics / no physics, trained on it | test | 1.044 [0.99, 1.06] | 0.996 [0.98, 1.02] | 1.013 [0.99, 1.05] |
 | physics / no physics, trained on it | test without shared target weeks | 1.044 [0.99, 1.06] | 0.996 [0.98, 1.02] | 1.013 [0.99, 1.05] |
-| physics off / on (Step 8; 5 seeds, 3 at lag 2) | test | 1.017 [0.98, 1.05] | 1.013 [0.99, 1.04] | 1.002 [0.98, 1.03] |
-| physics off / on (Step 8; 5 seeds, 3 at lag 2) | test without shared target weeks | 1.016 [0.98, 1.05] | 1.013 [0.99, 1.04] | 1.002 [0.98, 1.03] |
+| physics off / on (ablations; 5 seeds, 3 at lag 2) | test | 1.017 [0.98, 1.05] | 1.013 [0.99, 1.04] | 1.002 [0.98, 1.03] |
+| physics off / on (ablations; 5 seeds, 3 at lag 2) | test without shared target weeks | 1.016 [0.98, 1.05] | 1.013 [0.99, 1.04] | 1.002 [0.98, 1.03] |
 
 ## 2. Reporting delays: headline comparisons by lag (test period)
 
@@ -127,9 +127,9 @@ Ratios (95% block-bootstrap intervals):
 | physics / no physics, trained on it | 0 | 1.044 [0.99, 1.06] | 0.996 [0.98, 1.02] | 1.013 [0.99, 1.05] |
 | physics / no physics, trained on it | 1 | - [-, -] | - [-, -] | - [-, -] |
 | physics / no physics, trained on it | 2 | - [-, -] | - [-, -] | - [-, -] |
-| physics off / on (Step 8; 5 seeds, 3 at lag 2) | 0 | 1.017 [0.98, 1.05] | 1.013 [0.99, 1.04] | 1.002 [0.98, 1.03] |
-| physics off / on (Step 8; 5 seeds, 3 at lag 2) | 1 | 1.024 [0.96, 1.07] | 0.988 [0.96, 1.01] | 1.015 [0.99, 1.05] |
-| physics off / on (Step 8; 5 seeds, 3 at lag 2) | 2 | 1.051 [0.93, 1.15] | 0.977 [0.95, 1.00] | 0.960 [0.91, 1.03] |
+| physics off / on (ablations; 5 seeds, 3 at lag 2) | 0 | 1.017 [0.98, 1.05] | 1.013 [0.99, 1.04] | 1.002 [0.98, 1.03] |
+| physics off / on (ablations; 5 seeds, 3 at lag 2) | 1 | 1.024 [0.96, 1.07] | 0.988 [0.96, 1.01] | 1.015 [0.99, 1.05] |
+| physics off / on (ablations; 5 seeds, 3 at lag 2) | 2 | 1.051 [0.93, 1.15] | 0.977 [0.95, 1.00] | 0.960 [0.91, 1.03] |
 
 MAE relative to the lag-0 naive forecast (common cells of all lags):
 

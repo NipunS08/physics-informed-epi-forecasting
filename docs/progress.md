@@ -1,4 +1,4 @@
-# Step 1 progress (copy of guide §10.5)
+# Setup progress (copy of the setup guide §10.5)
 
 Ticked items are done and verified by the named tests or files. Notes in *italics*.
 
@@ -6,7 +6,7 @@ Ticked items are done and verified by the named tests or files. Notes in *italic
 - [x] 1.1 New GitHub repo created (original untouched)
 - [x] 1.1 `pyproject.toml`, `uv.lock`, `Makefile`, `.gitignore`, pre-commit
 - [x] 1.1 `paths.py`, `logging.py`, `__init__.py` with `__version__`
-- [x] 1.1 CI matrix (2 OS × 2 Python) + torch job green *(GitHub Actions on branch `step1-setup`)*
+- [x] 1.1 CI matrix (2 OS × 2 Python) + torch job green *(GitHub Actions on the setup branch)*
 - [x] 1.12 `docs/legacy_audit.md` with L1–L14, original repo commit SHA
 
 **M2 — Configs + builder**
@@ -60,7 +60,7 @@ Ticked items are done and verified by the named tests or files. Notes in *italic
 | # | Item | Status | Evidence |
 |---|---|---|---|
 | 1 | New repo; original untouched | ✅ | Covid-Spread-SIR-Modeling head still `b617b50` (2025-03-21) |
-| 2 | Clean clone: sync, lint, test exit 0 | ✅ | Fresh clone of `step1-setup`: ruff, ruff format, mypy (strict for models + schema) clean; 159 passed, 8 torch skipped |
+| 2 | Clean clone: sync, lint, test exit 0 | ✅ | Fresh clone of the setup branch: ruff, ruff format, mypy (strict for models + schema) clean; 159 passed, 8 torch skipped |
 | 3 | CI green on `main` | ✅ | Run 48750894996: ubuntu/macos × 3.11/3.12 + torch job all green |
 | 4 | Offline suite < 60 s | ✅ | 167 tests in 20 s (16 s warm in a fresh clone; 55 s on the very first cold run) |
 | 5 | Coverage ≥ 90% (models, data) | ✅ | 96% overall; models 98–100%, data 73–100% per file (coverage.py 73%, rest ≥ 94%) |
@@ -79,14 +79,14 @@ Ticked items are done and verified by the named tests or files. Notes in *italic
 | 18 | T-LEAK-1/2/3 | ✅ | pass |
 | 19 | Legacy audit L1–L14 | ✅ | `docs/legacy_audit.md` |
 | 20 | coverage.md committed, configs match | ✅ | Qualifying set BRA, COL, PER; MEX/IND extras explained in `dengue.yaml` comment and docs |
-| 21 | Appendix A answered or deferred | ✅ | `docs/decisions.md` table (Q-8 → Step 4, Q-9 → Step 8) |
-| 22 | README steps work on a fresh clone | ✅ | Fresh clone: install, lint, test, offline rebuild all reproduce |
+| 21 | Appendix A answered or deferred | ✅ | `docs/decisions.md` table (Q-8 → learned baselines, Q-9 → ablations) |
+| 22 | README instructions work on a fresh clone | ✅ | Fresh clone: install, lint, test, offline rebuild all reproduce |
 
-# Step 2 progress (physics baselines, plan weeks 3–4)
+# Physics baselines progress (plan weeks 3–4)
 
 Scope from the plan: *fix the original SIR issues, add a reporting rate ρ, fit each disease's model
-with `solve_ivp` + `least_squares`*, plus the open decisions in §12.3 of the Step 1 guide (answered
-in `docs/decisions.md`, "Step 2" section).
+with `solve_ivp` + `least_squares`*, plus the open decisions in §12.3 of the setup guide (answered
+in `docs/decisions.md`, "Physics baselines" section).
 
 - [x] Observation model `ρ · N · Δcounter` per week (`fitting/problem.py`), T-FIT-1
 - [x] Legacy L6, L7, L11 fixed and verified (T-FIT-2, T-FIT-3, T-FIT-6, T-FIT-7; `docs/legacy_audit.md`)
@@ -94,7 +94,7 @@ in `docs/decisions.md`, "Step 2" section).
 - [x] Losses: sqrt (default), log1p, Poisson deviance, T-FIT-9
 - [x] Multi-start `least_squares` (Latin hypercube, grid starts for phases and seeds), deterministic, T-FIT-15
 - [x] Known parameters recovered from noisy synthetic data (COVID T-FIT-8, flu phase T-FIT-10, dengue T-FIT-11)
-- [x] Causal fits: data after a window cannot change it (T-FIT-13); `forecast()` for Step 3 (T-FIT-14)
+- [x] Causal fits: data after a window cannot change it (T-FIT-13); `forecast()` for the backtest (T-FIT-14)
 - [x] Runner, report, figures, `epiforecast fit` / `make fit` (T-FIT-RUN-1/2)
 - [x] Real fits: 191 fits (COVID 72, flu 70, dengue 49) in `reports/fits/README.md`; 15 windows skipped
   (COVID after reporting stopped in mid-2023; dengue years with no weekly data in PER 2015 and MEX)
@@ -114,7 +114,7 @@ in `docs/decisions.md`, "Step 2" section).
 1. **Inside a window the mechanistic models fit well** (R² 0.8–0.9 on log counts for short windows).
 2. **Out of the window they are worse than naive most of the time.** A fitted epidemic curve keeps
    its growth or decline, so it overshoots at turning points (see the dashed lines in the COVID and
-   flu figures). This is the gap the Step 5 model targets: β(t) learned from inputs instead of
+   flu figures). This is the gap the neural ODE targets: β(t) learned from inputs instead of
    constant.
 3. **One parameter set across several seasons explains the average season, not the year-to-year
    differences** (multi-season R² 0.4 flu, 0.4 dengue). Dengue's multi-season fits still beat naive
@@ -124,14 +124,14 @@ in `docs/decisions.md`, "Step 2" section).
 
 Full run: ~12 min of wall time on 8 workers when the machine is idle (`make fit`).
 
-# Step 3 progress (evaluation, plan week 5)
+# Backtest progress (evaluation, plan week 5)
 
 Scope from the plan: *rolling backtest (1–4 weeks ahead), MAE / MASE / interval coverage, results
-by wave phase and by disease, no data leakage*. Choices in `docs/decisions.md` ("Step 3").
+by wave phase and by disease, no data leakage*. Choices in `docs/decisions.md` ("Backtest").
 
 - [x] Rolling-origin backtest on as-of data (`evaluation/backtest.py`), horizons 1–4,
   `configs/backtest.yaml`; COVID weekly origins, flu and dengue every 4 weeks
-- [x] Models: naive, seasonal naive (flu, dengue), Step 2 physics refitted at every origin
+- [x] Models: naive, seasonal naive (flu, dengue), the physics baseline refitted at every origin
 - [x] Metrics: MAE (counts, per location), MASE (origin-dated scale), relative MAE vs naive,
   share beating naive, on a common set of cells (`evaluation/metrics.py`)
 - [x] Split-conformal 50% / 95% intervals from past errors, coverage and width
@@ -156,18 +156,18 @@ Relative MAE = geometric mean over locations of MAE / naive MAE (< 1 beats naive
 
 1. **Naive is the strongest baseline at every horizon for every disease.** Physics wins 38–45% of
    individual forecasts but its misses are larger, so its MAE is 1.2–2.1× naive. This confirms
-   the Step 2 out-of-window check on every origin and all 9 countries.
+   the physics fits' out-of-window check on every origin and all 9 countries.
 2. **The physics gap grows with horizon for COVID and flu**, not for dengue, where physics is
    closest to naive (1.14 at 3 weeks) and beats seasonal naive at every horizon.
 3. **Turning points are the failure.** COVID physics ties naive during growth (1.02) and in low
    stretches (1.03) but is 2.55× worse in declines and 1.45× at peaks: a constant-β fit keeps the
    last trend going. Flu physics is worst at peaks (1.99). This is the case for β(t) learned from
-   inputs in Step 5.
+   inputs in the neural ODE.
 4. **Seasonal naive is weak**: year-to-year differences in timing and size are too large; it only
    approaches naive for flu at 4 weeks.
 5. **Conformal intervals are calibrated on average** (50%: 0.44–0.51, 95%: 0.88–0.95) but too
    narrow in low phases (physics 95% coverage 0.85 COVID, 0.75 dengue), because errors are pooled
-   over phases and locations. Step 6+ models get the same intervals, so the comparison stays fair.
+   over phases and locations. Later models get the same intervals, so the comparison stays fair.
 6. **Mean MASE is outlier-heavy** (COVID peaks reach MASE 40 for naive, because the scale comes
    from quieter history); relative MAE is the headline comparison.
 7. **COVID-era flu** (2020–2021) produced a few extreme physics forecasts (BRA up to 3·10⁶ against
@@ -176,23 +176,23 @@ Relative MAE = geometric mean over locations of MAE / naive MAE (< 1 beats naive
 Full run: ~1 h 55 min on 8 workers (`make backtest`); re-scoring saved forecasts takes ~20 s
 (`epiforecast backtest --rescore`).
 
-# Step 4 progress (baselines, plan week 6)
+# Learned baselines progress (plan week 6)
 
 Scope from the plan: *naive, physics only, LightGBM, LSTM, PatchTST, Chronos / TimesFM
-(zero-shot)*. Choices in `docs/decisions.md` ("Step 4").
+(zero-shot)*. Choices in `docs/decisions.md` ("Learned baselines").
 
-- [x] Naive and physics only: from Step 3, rows reused unchanged
+- [x] Naive and physics only: from the backtest, rows reused unchanged
 - [x] LightGBM, LSTM, PatchTST: global per disease, retrained every 13 (COVID) or 26 (flu,
   dengue) weeks on the as-of panel, log-change targets, L1 loss, direct 1–4-week heads
   (`evaluation/windows.py`, `evaluation/learned.py`)
 - [x] Chronos-3 small and TimesFM 2.5 200M, zero-shot median forecasts on CPU
-- [x] All plugged into the Step 3 backtest (`GlobalJob` in `evaluation/backtest.py`): same
+- [x] All plugged into the backtest (`GlobalJob` in `evaluation/backtest.py`): same
   origins, horizons, MASE / relative MAE, conformal intervals, wave phases and common set
 - [x] Leakage tests for global jobs (T-EVAL-1 spy, T-EVAL-2 future corruption for every new model,
   zero-shot step alignment); 14 tests in `tests/unit/test_baselines.py` (marker `baselines`,
   new CI job)
 - [x] `epiforecast backtest --models ...` keeps saved rows of other models; `make baselines`
-- [x] Full run: 120,720 forecast rows; common set unchanged from Step 3 (COVID 6,250, flu 7,188,
+- [x] Full run: 120,720 forecast rows; common set unchanged from the first backtest (COVID 6,250, flu 7,188,
   dengue 1,612 cells per model); the new models miss only where naive misses (stale data)
 - [x] Lint clean; 235 tests pass offline with the baselines extra (~60 s)
 
@@ -221,24 +221,24 @@ Relative MAE vs naive (geometric mean over locations, < 1 beats naive), all hori
    0.58) and low stretches, exactly where constant-β physics failed.
 5. **Intervals stay calibrated** (50%: 0.41–0.52, 95%: 0.86–0.95); the foundation models are a bit
    under-covered for COVID (95%: 0.86–0.88).
-6. **The bar for Step 5**: a physics-informed model has to reach about 0.75 (COVID) and 0.7 (flu,
+6. **The bar for the neural ODE**: a physics-informed model has to reach about 0.75 (COVID) and 0.7 (flu,
    dengue) relative MAE to beat the best baseline. Caveat: the foundation models may have seen
    these public series in pretraining (decisions.md).
 
 Full baseline run: ~9.5 min on 8 workers (`make baselines`, 56 CPU-minutes; Chronos on flu is the
 longest single job, ~9 min). The full `make backtest` (all models) is about 2 h because of physics.
 
-# Step 5 progress (physics-informed models, plan weeks 7–9)
+# Physics-informed models progress (plan weeks 7–9)
 
 Scope from the plan: *PINN (reference), neural ODE with β = NN(inputs) (main model), hybrid
 (optional). COVID first, then flu and dengue via config.* Choices in `docs/decisions.md`
-("Step 5").
+("Physics-informed models").
 
 - [x] `neural` transmission kind; every disease's config ODE runs with β supplied by a network
   (`physics_informed/spec.py`), no disease-specific code
 - [x] Neural ODE (`physics_informed/neural_ode.py`): GRU encoder → initial state + β(t) =
   NN(h, t, time of year) → torchdiffeq RK4 → change in weekly incidence; global per disease,
-  retrained in the Step 4 blocks; inputs COVID stringency + vaccination, flu temperature + time
+  retrained in the learned baselines' blocks; inputs COVID stringency + vaccination, flu temperature + time
   of year, dengue temperature + rainfall + time of year (as of the cutoff only)
 - [x] COVID first (2 min run), then flu and dengue by config only
 - [x] PINN reference (`physics_informed/pinn.py`): fitted per location and origin; `pinn` (ODE
@@ -254,7 +254,7 @@ Scope from the plan: *PINN (reference), neural ODE with β = NN(inputs) (main mo
 ## What the backtest shows (2026-12-12 snapshot)
 
 Relative MAE vs naive (geometric mean over locations, < 1 beats naive), all horizons, with the
-best Step 4 baselines:
+best learned baselines:
 
 | model | COVID | flu | dengue | COVID test | flu test | dengue test |
 |---|---:|---:|---:|---:|---:|---:|
@@ -270,7 +270,7 @@ best Step 4 baselines:
 
 1. **The neural ODE does not beat the foundation models.** Its error is 8–16% higher than the best zero-shot
    model for each disease (COVID 0.89 vs TimesFM 0.77, flu 0.84 vs Chronos 0.73, dengue 0.77 vs
-   Chronos 0.71). Caveat from Step 4: those models may have seen these public series in
+   Chronos 0.71). Caveat from the learned baselines: those models may have seen these public series in
    pretraining.
 2. **It is the best model trained here for COVID and dengue**, beating LightGBM (COVID 0.89 vs
    0.92, test 0.83 vs 0.88; dengue 0.77 vs 0.82), the LSTM and PatchTST, and it beats constant-β
@@ -289,27 +289,27 @@ best Step 4 baselines:
    diseases (flu 1.29, dengue 1.39), where it cannot turn a season around.
 6. **Intervals stay calibrated** for the new models (50%: 0.45–0.51, 95%: 0.91–0.95).
 
-Run cost: neural ODE ~2 min (COVID) and ~10 min (all) on 8 workers; the full Step 5 run with the
+Run cost: neural ODE ~2 min (COVID) and ~10 min (all) on 8 workers; the full neural ODE run with the
 PINN (one fit per location and origin, ~2.5 s for 12 weeks) took 54.5 min (`make
 physics-informed`).
 
-# Step 6 progress (improve the neural ODE)
+# Neural ODE tuning progress
 
-Scope from the Step 6 brief: better inputs for the weak spots (6a), global vs per-country
-training (6b), ensembles with the foundation models (6c), tuning on the development periods only
-(6d). Choices in `docs/decisions.md` ("Step 6").
+Scope from the tuning brief: better inputs for the weak spots, global vs per-country training,
+ensembles with the foundation models, tuning on the development periods only. Choices in
+`docs/decisions.md` ("Neural ODE tuning").
 
-- [x] 6a COVID: `variant_novel_share` from CoVariants clade counts, placed 6 weeks after each
+- [x] Inputs, COVID: `variant_novel_share` from CoVariants clade counts, placed 6 weeks after each
   two-week collection period (upload lag); new source `covariants`
-- [x] 6a flu: `specific_humidity_gkg` from Open-Meteo dew point and surface pressure; new source
+- [x] Inputs, flu: `specific_humidity_gkg` from Open-Meteo dew point and surface pressure; new source
   `weather_humidity` (temperature was already a flu input)
 - [x] Rebuilt data: `panel.parquet` byte-identical, old covariate columns unchanged
-- [x] 6b: per-country training (`per_location`) and a learned per-country vector
-  (`location_embedding`) on the shared model, designed so Step 7 can reuse it
-- [x] 6c: ensembles with Chronos-3 and TimesFM 2.5 (equal weights and rolling inverse-error
+- [x] Per-country training (`per_location`) and a learned per-country vector
+  (`location_embedding`) on the shared model, designed so cross-disease transfer can reuse it
+- [x] Ensembles with Chronos-3 and TimesFM 2.5 (equal weights and rolling inverse-error
   weights), with FM-only and LightGBM controls; conformal intervals from their own past errors
-- [x] 6d: `--dev-only` runs; seed spread measured; options judged on 3-seed means; final model a
-  3-seed average; test period scored once (`reports/step6_dev/` holds every dev run)
+- [x] Protocol: `--dev-only` runs; seed spread measured; options judged on 3-seed means; final model a
+  3-seed average; test period scored once (`reports/tuning_dev/` holds every dev run)
 - [x] Leakage tests for the new inputs (upload-lag placement, no filling in the data layer) and
   T-EVAL-2 for every new variant; per-country model shown not to read other countries; ensembles'
   weights shown not to change when later observations change (21 new tests)
@@ -328,7 +328,7 @@ period (COVID from 2021-07, flu from 2015, dengue from 2017), never used for any
 | lightgbm | 0.92 | 0.88 | 0.78 | 0.78 | 0.82 | 0.78 |
 | chronos | 0.83 | 0.80 | 0.73 | 0.72 | 0.71 | 0.69 |
 | timesfm | 0.77 | 0.75 | 0.80 | 0.80 | 0.80 | 0.79 |
-| neural_ode (Step 5) | 0.89 | 0.83 | 0.84 | 0.81 | 0.77 | 0.73 |
+| neural_ode (base) | 0.89 | 0.83 | 0.84 | 0.81 | 0.77 | 0.73 |
 | + variant share (COVID) | 0.96 | 0.88 | | | | |
 | + humidity (flu) | | | 0.78 | 0.77 | | |
 | + per-country vector | 0.84 | 0.75 | 0.82 | 0.79 | 0.77 | 0.74 |
@@ -344,7 +344,7 @@ ratio of relative MAEs:
 
 | comparison | COVID | flu | dengue |
 |---|---|---|---|
-| tuned / Step 5 neural ODE | 0.92 [0.84, 1.08] | 0.96 [0.90, 1.02] | 0.99 [0.95, 1.02] |
+| tuned / base neural ODE | 0.92 [0.84, 1.08] | 0.96 [0.90, 1.02] | 0.99 [0.95, 1.02] |
 | ens_node_fm / ens_fm | 0.97 [0.95, 1.00] | 0.97 [0.94, 1.01] | 0.96 [0.94, 1.00] |
 | ens_node_fm / ens_lgbm_fm | 0.94 [0.90, 0.995] | 0.99 [0.97, 1.01] | 0.98 [0.95, 1.03] |
 | ens_node_fm / best single FM | 0.99 [0.95, 1.03] (TimesFM) | 0.99 [0.96, 1.01] (Chronos) | 1.01 [0.95, 1.07] (Chronos) |
@@ -369,24 +369,24 @@ ratio of relative MAEs:
    0.88): with an honest 6-week upload lag it arrives after fast sweeps such as Omicron have
    peaked. One model per country is much worse everywhere (COVID 1.35): a country alone has too
    little history, so sharing across countries is what makes the neural ODE work, which is good
-   news for Step 7. The dev-tuned windows did not carry over to test (the embedding alone beat the
+   news for cross-disease transfer. The dev-tuned windows did not carry over to test (the embedding alone beat the
    tuned COVID model on test, humidity alone beat the tuned flu model), as expected when dev
    differences are within the seed spread.
-5. **The weak spots did not improve.** COVID growth: 1.08 (Step 5) → 1.11 (tuned); flu peaks:
+5. **The weak spots did not improve.** COVID growth: 1.08 (base) → 1.11 (tuned); flu peaks:
    1.09 → 1.08. The gains came in declines (COVID 0.78 → 0.63, flu 0.74 → 0.62) and at longer
    horizons (flu 4 weeks 0.88 → 0.79). In the ensemble the neural ODE does help where it is weak
    alone: COVID peaks 0.92 (ens_fm) → 0.89.
 6. **Intervals:** ensemble coverage is close to its members' (COVID 50% 0.42, 95% 0.89; flu 0.51 /
    0.94; dengue 0.49 / 0.94), i.e. still under-covering for COVID like the foundation models.
 
-Run cost: dev tuning runs 12 + 6 + 18 min; full Step 6 run 96 min (the 3-seed tuned models are
+Run cost: dev tuning runs 12 + 6 + 18 min; full tuning run 96 min (the 3-seed tuned models are
 most of it); `--rescore` 50 s.
 
-# Step 7 progress (cross-disease transfer)
+# Cross-disease transfer progress
 
 Scope from the plan (weeks 10–11): leave one disease out, joint vs single-disease training,
-few-shot fine-tuning on dengue. Choices in `docs/decisions.md` ("Step 7"); full tables in
-`reports/step7/RESULTS.md` (`make step7-results`).
+few-shot fine-tuning on dengue. Choices in `docs/decisions.md` ("Cross-disease transfer"); full tables in
+`reports/cross_disease/RESULTS.md` (`make cross-disease-results`).
 
 - [x] Cross-disease neural ODE with every learned weight shared: it outputs log(R / R_flat) and
   S/E/I/R state offsets, and each disease's own ODE turns them into cases; no-physics control
@@ -400,8 +400,8 @@ few-shot fine-tuning on dengue. Choices in `docs/decisions.md` ("Step 7"); full 
   (17 new tests)
 - [x] Dev checks found and fixed a built-in start-up jump for dengue (truly flat start for every
   disease) and chose case-history-only inputs over weather; test period scored once
-- [x] Full run: 4.7 h on 8 workers (`make step7`), outputs in `reports/step7` with their own
-  common sets, so Step 3–6 numbers are unchanged
+- [x] Full run: 4.7 h on 8 workers (`make cross-disease`), outputs in `reports/cross_disease` with their own
+  common sets, so the main backtest's numbers are unchanged
 
 ## What the backtest shows (2026-12-12 snapshot)
 
@@ -414,7 +414,7 @@ Test-period relative MAE vs naive (< 1 beats naive), each comparison on its comm
 | trained on all three (`xd_joint`) | 0.99 | 0.79 | 0.79 |
 | no physics, trained on it (`xd_single_direct`) | 1.08 | 0.79 | 0.77 |
 | no physics, never saw it (`xd_lodo_direct`) | 1.20 | 0.97 | 0.86 |
-| Step 6 tuned neural ODE | 0.76 | 0.78 | 0.72 |
+| tuned neural ODE | 0.76 | 0.78 | 0.72 |
 | Chronos (zero-shot foundation model) | 0.80 | 0.72 | 0.69 |
 
 Ratios on the test period with 95% block-bootstrap intervals:
@@ -447,7 +447,7 @@ Few-shot dengue (test period):
    disease, physics and no physics are level (ratios 1.00–1.04).
 3. **Training on all three diseases does not hurt, and may help COVID.** Joint vs single: COVID
    0.99 vs 1.12 (ratio 0.88, interval includes 1), flu and dengue level. Extra diseases act as
-   extra data for the shared parts, as more countries did in Step 6.
+   extra data for the shared parts, as more countries did in the tuning.
 4. **Few-shot: pretraining beats starting from scratch, but does not beat a foundation model.**
    With 8 weeks of dengue, the model pretrained on COVID and flu is at naive level (1.00) and much
    better than the same model trained only on those weeks (1.36). Fine-tuning changes nothing at 8
@@ -455,8 +455,8 @@ Few-shot dengue (test period):
    COVID dev check at 1 week ahead. Chronos given the same short history is better at 8 weeks
    (0.91) and level at 26 weeks.
 5. **The shared design costs accuracy on COVID.** Even trained on the disease, the shared model is
-   worse than the Step 6 tuned neural ODE for COVID (1.12 vs 0.76) and slightly for dengue (0.78
-   vs 0.72), level for flu. It gives up what made Step 6 work for COVID (country vectors,
+   worse than the tuned neural ODE for COVID (1.12 vs 0.76) and slightly for dengue (0.78
+   vs 0.72), level for flu. It gives up what made the tuned model work for COVID (country vectors,
    stringency and vaccination inputs, the absolute level), all disease-specific by nature.
 
 Possible follow-up (not run, it would need a fresh test protocol): make the shared output the
@@ -465,24 +465,24 @@ weekly growth rate and let each disease's ODE convert it to its own β via its g
 Run cost: dev runs 57 + 20 min of compute; full run 4.7 h on 8 workers (LODO and joint models
 train on up to ~7,000 windows of two or three diseases; 3 seeds each).
 
-# Step 8 progress (ablations)
+# Ablations progress
 
 Scope from the plan (week 12): physics on/off, inputs on/off, number of countries, 5 seeds,
 plots of the learned β(t); agreed additions: weather per disease, ensemble vs each model alone
-from existing forecasts. Choices in `docs/decisions.md` ("Step 8"); full tables in
-`reports/step8/RESULTS.md` (`make step8-results`), per-ablation numbers in
-`reports/step8/ablation_summary.csv`.
+from existing forecasts. Choices in `docs/decisions.md` ("Ablations"); full tables in
+`reports/ablations/RESULTS.md` (`make ablation-results`), per-ablation numbers in
+`reports/ablations/ablation_summary.csv`.
 
-- [x] Ablations as configuration: each one change to the frozen Step 6 model (`neural_ode_tuned`),
+- [x] Ablations as configuration: each one change to the frozen tuned model (`neural_ode_tuned`),
   expanded into single-seed variants; no-physics head (`kind: direct`); training-country subsets
 - [x] 5 seeds for physics, inputs and weather; 3 for time of year, stringency, vaccination,
   country vector, 1 and 3 training countries; ratios with block-bootstrap intervals and
   seed-by-seed counts
-- [x] Ensemble vs each model alone from the Step 6 forecasts, plus the ensemble with physics off
+- [x] Ensemble vs each model alone from the tuned-model forecasts, plus the ensemble with physics off
 - [x] β(t) for every country and disease, 5 seeds, annotated with lockdowns (stringency ≥ 60),
-  vaccination (1 and 50 per 100) and the usual season (`make step8-beta`)
-- [x] Resumable runs: each trained job saved as it finishes (`data/cache/step8_jobs`)
-- [x] Test period scored once; nothing tuned in Step 8; 10 new tests (`tests/unit/test_step8.py`)
+  vaccination (1 and 50 per 100) and the usual season (`make ablation-beta`)
+- [x] Resumable runs: each trained job saved as it finishes (`data/cache/ablation_jobs`)
+- [x] Test period scored once; nothing tuned in the ablations; 10 new tests (`tests/unit/test_ablations.py`)
 
 ## What the ablations show (2026-12-13 snapshot)
 
@@ -503,7 +503,7 @@ from the same seed:
 | trained on 3 countries (scored on BRA, COL, PER) | 1.36 [0.82, 1.70], 3/3 | 1.02 [0.99, 1.06], 3/3 | (3 = all) |
 | trained on 1 country (each alone) | **1.28 [1.01, 1.63], 3/3** | 1.03 [0.98, 1.09], 3/3 | 1.03 [0.97, 1.09], 3/3 |
 
-Ensembles (Step 6 forecasts, test period):
+Ensembles (tuned-model forecasts, test period):
 
 | comparison | COVID | flu | dengue |
 |---|---|---|---|
@@ -514,13 +514,13 @@ Ensembles (Step 6 forecasts, test period):
 1. **The physics does not make the forecasts more accurate.** With the ODE switched off and
    everything else kept, error changes by 0–2% (ratios 1.02, 1.01, 1.00), every interval includes
    no change, and the ODE wins in only 3–4 of 5 seeds. The same holds by wave phase and horizon
-   (`RESULTS.md`). Together with Step 7 (the ODE transfers *worse* to an unseen disease), the
+   (`RESULTS.md`). Together with cross-disease transfer (the ODE transfers *worse* to an unseen disease), the
    honest claim is that the physics costs no accuracy and buys interpretability (β(t), below),
    not accuracy.
 2. **Weather is what makes the flu model work, and only for flu.** Removing temperature and
    humidity from flu costs 10% (1.10 [1.05, 1.16], worse in 5 of 5 seeds), the clearest effect in
-   Step 8. Removing weather from dengue changes nothing (0.99), and adding it to COVID changes
-   nothing (0.99). This reconciles Steps 6 and 7: weather helps a model of flu, not a shared model
+   the ablations. Removing weather from dengue changes nothing (0.99), and adding it to COVID changes
+   nothing (0.99). This reconciles the tuning and cross-disease results: weather helps a model of flu, not a shared model
    of all three diseases.
 3. **For COVID the lockdown input matters, but the input set as a whole does not.** Removing
    stringency costs 12% (1.12 [1.03, 1.18], 3 of 3 seeds); removing vaccination changes nothing;
@@ -537,7 +537,7 @@ Ensembles (Step 6 forecasts, test period):
    network gives exactly the same gain (ratios 1.00–1.01). What helps the ensemble is a model
    trained on these countries, not the ODE inside it.
 6. **Seeds matter as much as most parts.** One seed of the full COVID model ranges from 0.75 to
-   0.85; averaging three seeds (the Step 6 model, 0.76) is worth about as much as the largest
+   0.85; averaging three seeds (the tuned model, 0.76) is worth about as much as the largest
    input effect. Every ablation is therefore read on the seed counts as well as the interval.
 7. **The learned β(t) is stable across seeds and tracks known events** (`figures/beta_*.png`,
    `figures/beta_key.png`; median seed spread 12–15% of β). COVID: β peaks in every one of the
@@ -550,11 +550,11 @@ Ensembles (Step 6 forecasts, test period):
    a wave; in the tropical countries with sparse counts β is noisy. Dengue: β peaks at the start
    of each season; the human-to-mosquito β (`beta_vh`) swings more sharply than the
    mosquito-to-human β (`beta_hv`).
-8. **Cross-disease check** (not rerun, from Step 7): physics off transfers better to an unseen
+8. **Cross-disease check** (not rerun, from cross-disease transfer): physics off transfers better to an unseen
    disease (flu 0.97 vs 1.72), so the physics ablation points the same way in both settings.
 
-Run cost: one seed of the full model for all three diseases 17 min; whole Step 8 run 5.0 h on
-8 workers (2,316 jobs), β figures 7 min; `make step8-results` about 2 min.
+Run cost: one seed of the full model for all three diseases 17 min; whole ablation run 5.0 h on
+8 workers (2,316 jobs), β figures 7 min; `make ablation-results` about 2 min.
 
 # Rigour fixes progress (dev/test boundary, reporting delays)
 
@@ -563,19 +563,19 @@ Raised in review on 2026-12-13. Choices in `docs/decisions.md` ("Rigour fixes");
 
 - [x] Dev targets end by `dev_end`; boundary cells used for nothing (`evaluation/periods.py`)
 - [x] Dev runs read no week after each disease's own `dev_end`, for any disease (`dev_panel`)
-- [x] Step 6 dev choices re-made on the rescored dev forecasts: all unchanged
-- [x] Step 7 dev run redone under the new rules (`reports/step7_dev_clean`): all choices unchanged
+- [x] Tuning dev choices re-made on the rescored dev forecasts: all unchanged
+- [x] Cross-disease dev run redone under the new rules (`reports/cross_disease_dev_clean`): all choices unchanged
 - [x] Headline test comparisons on the strict test set (without the 27 shared COVID weeks)
 - [x] "Retrospective backtest" wording; vintages looked for and not obtainable
-- [x] `--test-only` and `--reporting-lag k`; lag 1 and 2 reruns of the Step 6 and 8 models and
-  the Step 7 transfer comparison (`reports/lag/`)
+- [x] `--test-only` and `--reporting-lag k`; lag 1 and 2 reruns of the tuned and ablation models and
+  the cross-disease transfer comparison (`reports/lag/`)
 - [x] 7 new tests (`tests/unit/test_rigour.py`): period labels, the 27-pair overlap, dev panel,
   test-only training blocks, test-only reproduces the full run, withheld weeks are never read
 
 ## What the checks show (2026-12-13)
 
 1. **The boundary fix changes no choice and no conclusion.** Every headline ratio moves by at
-   most 0.002 (transfer ratio 1.086 → 1.087). A second leak was larger, Step 7 dev runs training
+   most 0.002 (transfer ratio 1.086 → 1.087). A second leak was larger, cross-disease dev runs training
    on other diseases' test weeks, but closing it also left every choice the same.
 2. **A one-week reporting delay leaves the conclusions intact.** The NODE + foundation-model
    ensemble beats the foundation models alone in all three diseases (0.96 each, intervals
@@ -588,7 +588,7 @@ Raised in review on 2026-12-13. Choices in `docs/decisions.md` ("Rigour fixes");
 Run cost: lag 1 and 2 reruns about 17 h wall-clock on 8 workers (including Mac sleep);
 `make rigour` about 3 min.
 
-# Rigour item 3 progress (early warning from β(t))
+# Early-warning progress (early warning from β(t))
 
 Choices in `docs/decisions.md` ("Early warning"); tables in `reports/early_warning/RESULTS.md`.
 
@@ -605,7 +605,7 @@ upturns); given the week of year and weather, β adds nothing for any disease, q
 horizon (AUC change −0.021 to +0.026, every interval including zero). β(t) is an
 interpretable summary, not an early-warning signal.
 
-# Rigour item 5 progress (lockdown confounding)
+# Lockdown confounding progress
 
 Choices in `docs/decisions.md` ("Lockdown confounding"); tables in `reports/lockdown/RESULTS.md`
 (`make lockdown`, about 3 min with the learned effect cached).
@@ -625,7 +625,7 @@ weeks after a 10-point tightening, with intervals including zero once recent gro
 controlled. The network learned the reverse (+1.6% β per 10 points): stringency is a marker of
 the epidemic state, which is why it helps the forecast.
 
-# Rigour item 4 progress (generation-time-aware transfer)
+# Generation-time-aware transfer progress
 
 Choices in `docs/decisions.md` ("Generation-time-aware transfer"); tables in
 `reports/generation/RESULTS.md` (`make gen-results`).
@@ -635,7 +635,7 @@ Choices in `docs/decisions.md` ("Generation-time-aware transfer"); tables in
 - [x] Two sources fixed before any run: model-implied (COVID 11.5 d, flu 18.0, dengue 36.3) and
   published (5.0, 3.2, 16)
 - [x] Dev run of both on the clean dev period (`make gen-dev`, 215 jobs, 27 min): model-implied
-  chosen (mean leave-one-out 1.21 vs 1.33; Step 7 1.49)
+  chosen (mean leave-one-out 1.21 vs 1.33; plain cross-disease ODE 1.49)
 - [x] Test run of the chosen source, zero-shot and few-shot (`make gen-test`, 557 jobs, 113 min
   of compute plus Mac sleep)
 - [x] 4 new tests (`tests/unit/test_generation.py`): values, config validation, constant output
@@ -644,4 +644,4 @@ Choices in `docs/decisions.md` ("Generation-time-aware transfer"); tables in
 **Result:** on a disease the network never saw, generation time cuts the error 14% for COVID and
 17% for flu and raises it 11% for dengue. The ODE still transfers worse than the no-physics
 network for flu (1.48) and dengue (1.29); for COVID it is now level (0.93, interval including
-1). The Step 7 conclusion stands.
+1). The cross-disease conclusion stands.

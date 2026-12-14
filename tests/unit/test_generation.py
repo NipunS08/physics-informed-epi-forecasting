@@ -1,5 +1,5 @@
-"""Generation-time-aware transfer (rigour item 4): the network's output means the same weekly
-growth for every disease, and the Step 7 model is unchanged without it."""
+"""Generation-time-aware transfer (rigour check): the network's output means the same weekly
+growth for every disease, and the cross-disease model is unchanged without it."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def test_same_output_same_growth_with_model_generation_times(source: str) -> Non
             x[:, :, -1] = k
             growth[k] = float(net(x)[:, 3].mean()) / 4  # per week, over 4 weeks
             g_plain = float(plain(x)[:, 3].mean()) / 4
-            # with T > 1 week the same output moves the ODE more than Step 7's g
+            # with T > 1 week the same output moves the ODE more than the plain model's g
             assert (growth[k] > g_plain) == (gen[k] > 1)
     if source == "model":
         for k in specs:

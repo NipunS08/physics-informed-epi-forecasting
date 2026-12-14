@@ -22,7 +22,7 @@ jobs:
       - run: make test
 
   torch:
-    name: torch parity and Step 5 models (ubuntu / py3.12, CPU)
+    name: torch parity and physics-informed models (ubuntu / py3.12, CPU)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +33,7 @@ jobs:
       - run: uv run pytest -m torch
 
   baselines:
-    name: Step 4 baselines (ubuntu / py3.12, CPU)
+    name: learned baselines (ubuntu / py3.12, CPU)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -42,3 +42,17 @@ jobs:
           python-version: "3.12"
       - run: uv sync --extra dev --extra baselines
       - run: uv run pytest -m baselines
+
+  paper:
+    name: paper PDF (LaTeX)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          working_directory: docs/paper
+      - uses: actions/upload-artifact@v4
+        with:
+          name: paper
+          path: docs/paper/main.pdf

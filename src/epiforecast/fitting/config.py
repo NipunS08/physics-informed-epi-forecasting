@@ -1,8 +1,8 @@
-"""Fitting settings (Step 2): `configs/fitting.yaml` as validated pydantic models.
+"""Fitting settings for the physics baselines: `configs/fitting.yaml` as validated pydantic models.
 
 Kept apart from the disease YAMLs so the model description (what the disease is) and the
 fitting protocol (how one fits it to data: loss, windows, initial state) can change
-independently. Steps 3-7 reuse the same settings for the physics-only baseline.
+independently. The backtest reuses the same settings for the physics-only baseline.
 """
 
 from __future__ import annotations

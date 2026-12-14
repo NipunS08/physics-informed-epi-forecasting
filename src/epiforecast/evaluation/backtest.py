@@ -1,15 +1,15 @@
 """Rolling-origin backtest: at every origin, cut the data as of that Monday, forecast the
 next `horizons` weeks with every configured model, and keep the point forecasts.
 
-Leakage rules (Step 3, see docs/decisions.md):
+Leakage rules (see docs/decisions.md, "Backtest"):
 - a forecaster only receives ``filter_as_of(history, cutoff, horizon_weeks=lag)``; the
   runner checks that no row it passes ends after the cutoff;
 - observed values for the target weeks are attached afterwards, from the full panel;
 - intervals and MASE scales (``intervals.py``, ``metrics.py``) use only weeks that ended
   before the origin.
-- models trained on every location (Step 4, ``learned.py``) are trained on the as-of panel of
+- models trained on every location (``learned.py``) are trained on the as-of panel of
   the first origin of their block, which is no later than any origin they then forecast.
-- covariates (Step 5) are joined onto the panel rows by (location, week_start) before any
+- covariates (neural ODE) are joined onto the panel rows by (location, week_start) before any
   slicing, so the same as-of cut removes every covariate week that had not ended.
 """
 
@@ -91,14 +91,15 @@ class BacktestJob:
 
 @dataclass(frozen=True)
 class GlobalJob:
-    """One model that sees every location (Step 4): trained at ``origins[0]`` (if it is
+    """One model that sees every location (learned models): trained at ``origins[0]`` (if it is
     trained at all), then forecasts every location at every origin of the block."""
 
     disease: str
     model: str
     origins: tuple[pd.Timestamp, ...]
     countries: tuple[str, ...]
-    # Step 7: other diseases whose (as-of) histories the model also reads: (disease, countries)
+    # cross-disease: other diseases whose (as-of) histories the model also reads:
+    # (disease, countries)
     sources: tuple[tuple[str, tuple[str, ...]], ...] = ()
     # test-only runs: the origin the model is trained at when the block's earlier (dev) origins
     # are skipped, so each forecast is the one the full backtest makes (None: origins[0])
@@ -181,7 +182,7 @@ def plan_jobs(
             elif m in TRAINED_MODELS or m in dc.ode_variants:
                 m_locs = locs
                 v = dc.ode_variants.get(m)
-                if v is not None and v.train_countries is not None:  # Step 8 country subsets
+                if v is not None and v.train_countries is not None:  # ablation country subsets
                     m_locs = tuple(c for c in locs if c in v.train_countries)
                     if not m_locs:
                         continue
@@ -206,7 +207,7 @@ def plan_jobs(
 
 
 def train_diseases(cfg: BacktestConfig, disease: str, model: str) -> tuple[str, ...]:
-    """Diseases whose windows train the Step 7 `model` for target `disease` (config order)."""
+    """Diseases whose windows train cross-disease `model` for target `disease` (config order)."""
     mc = cfg.cross_disease.models[model]
     if mc.kind in ("chronos", "timesfm"):
         return ()
@@ -239,7 +240,7 @@ def _cross_jobs(
 def make_cross_model(
     disease: str, model: str, cfg: BacktestConfig, fit_cfg: FittingConfig | None = None
 ) -> GlobalModel:
-    """A Step 7 model (physics_informed/cross_disease.py) for target `disease`."""
+    """A cross-disease model (physics_informed/cross_disease.py) for target `disease`."""
     from epiforecast.physics_informed.cross_disease import CrossDiseaseODE, TruncatedZeroShot
     from epiforecast.physics_informed.spec import ode_spec
 
@@ -285,7 +286,7 @@ def make_cross_model(
 
 
 def ode_inputs_of(disease: str, cfg: BacktestConfig, variant: str | None = None) -> tuple[str, ...]:
-    """Covariate columns the neural ODE (or its Step 6 `variant`) reads for `disease` (see
+    """Covariate columns the neural ODE (or its tuning `variant`) reads for `disease` (see
     DiseaseBacktest.ode_inputs and ODEVariant.inputs)."""
     dc = cfg.diseases[disease]
     if variant is not None and dc.ode_variants[variant].inputs is not None:
@@ -515,7 +516,7 @@ def run_job(
 def job_key(job: GlobalJob, history: pd.DataFrame, cfg: BacktestConfig) -> str:
     """Hash of everything a global job's forecasts depend on that is not code: the job, the
     data it reads (every row, covariates included), the settings shared by trained models and
-    the model's own settings (Step 8 job cache; delete the cache after changing model code)."""
+    the model's own settings (ablation job cache; delete the cache after changing model code)."""
     dc = cfg.diseases[job.disease]
     own: Any = None
     if job.model in dc.ode_variants:
@@ -523,7 +524,7 @@ def job_key(job: GlobalJob, history: pd.DataFrame, cfg: BacktestConfig) -> str:
     elif job.model in cfg.cross_disease.models:
         own = cfg.cross_disease.model_dump(mode="json", exclude={"models"})
         own["model"] = cfg.cross_disease.models[job.model].model_dump(mode="json")
-        if own["model"]["generation_time"] is None:  # keys of the Step 7 / lag runs unchanged
+        if own["model"]["generation_time"] is None:  # old cross-disease/lag keys kept
             del own["model"]["generation_time"]
     parts = {
         "job": [job.disease, job.model, [str(o.date()) for o in job.origins], job.countries]
@@ -588,7 +589,7 @@ def run_backtest(
     """Point forecasts of every configured model (or only `models`) at every origin, with
     observed values. `progress`, if given, receives one line per finished job. `covariates`
     (``covariates.parquet``) is joined onto the panel for the models that read covariates.
-    `job_cache` (Step 8): a folder where each global job's forecasts are saved as soon as it
+    `job_cache`: a folder where each global job's forecasts are saved as soon as it
     finishes and read back on a later run with the same job, data and settings, so a long run
     that is stopped resumes where it was."""
     jobs = plan_jobs(cfg, diseases, countries, models=models, origins_from=origins_from)

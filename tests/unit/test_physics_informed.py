@@ -1,4 +1,4 @@
-"""Step 5 physics-informed models: covariate windows, the ODE spec, the neural ODE (solver
+"""Physics-informed models: covariate windows, the ODE spec, the neural ODE (solver
 parity, adjoint, leakage T-EVAL-2 with covariates) and the PINN reference (T-PI-*)."""
 
 from __future__ import annotations
@@ -346,7 +346,7 @@ def test_pinn_forecasters_share_one_fit_and_ignore_the_future(panel: pd.DataFram
 
 
 @pytest.mark.torch
-def test_backtest_runs_every_step5_model(panel: pd.DataFrame) -> None:
+def test_backtest_runs_every_neural_ode_model(panel: pd.DataFrame) -> None:
     cfg = parse_backtest_config(BT_CFG)
     fit_cfg = load_fitting_config()
     base = _panel()

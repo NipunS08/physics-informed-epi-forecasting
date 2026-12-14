@@ -10,8 +10,8 @@ Each disease's ``dev_end`` splits the backtest in two:
   periods. They are now used for nothing.
 
 A dev-only run also never reads any disease's data after its own ``dev_end`` (``dev_panel``):
-Step 7 trains on other diseases, and their test-period weeks used to reach the COVID and dengue
-dev runs as training data.
+Cross-disease models train on other diseases, and their test-period weeks used to reach the COVID
+and dengue dev runs as training data.
 """
 
 from __future__ import annotations

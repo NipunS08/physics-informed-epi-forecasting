@@ -1,4 +1,4 @@
-# Step 2 fitting protocol for the physics-only baselines (schema: epiforecast/fitting/config.py).
+# Fitting protocol for the physics-only baselines (schema: epiforecast/fitting/config.py).
 # Model structure and parameter bounds live in configs/diseases/*.yaml; this file only says
 # how to fit them: loss, windows, which countries, and the fitted initial state.
 schema_version: 1

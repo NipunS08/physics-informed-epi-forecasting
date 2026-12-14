@@ -1,4 +1,4 @@
-"""Step 6: new inputs (variant emergence, humidity) and their leakage rules, neural ODE variants
+"""Neural ODE tuning: new inputs (variant emergence, humidity) and their leakage rules, variants
 (per-location training, location embedding, overrides), dev-only runs and ensembles."""
 
 from __future__ import annotations
@@ -242,8 +242,8 @@ def test_variants_run_through_plan_jobs_only_when_asked() -> None:
 
 @pytest.mark.torch
 @pytest.mark.parametrize("variant", ["neural_ode_new", "neural_ode_embed", "neural_ode_local"])
-def test_eval2_future_data_cannot_change_step6_variants(panel6: pd.DataFrame, variant: str) -> None:
-    """T-EVAL-2 for every Step 6 variant: corrupting targets and every covariate (the new
+def test_eval2_future_data_cannot_change_variants(panel6: pd.DataFrame, variant: str) -> None:
+    """T-EVAL-2 for every tuning variant: corrupting targets and every covariate (the new
     variant input included) after the training cutoff leaves the forecasts bit-identical."""
     cfg = _cfg()
     fit_cfg = load_fitting_config()

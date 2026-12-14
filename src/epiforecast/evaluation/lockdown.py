@@ -1,10 +1,10 @@
-"""Lockdown confounding (rigour item 5, docs/decisions.md "Lockdown confounding").
+"""Lockdown confounding (a rigour check, docs/decisions.md "Lockdown confounding").
 
-Step 8 found the learned COVID beta(t) *higher* in strict-lockdown weeks (correlation with the
-stringency index positive in six of nine countries), most likely because governments tightened
-measures when transmission was already rising (reverse causation). This module asks what the
-data say about the effect of stringency on transmission once that feedback is allowed for, with
-three designs, each with known limits:
+The ablations found the learned COVID beta(t) *higher* in strict-lockdown weeks (correlation with
+the stringency index positive in six of nine countries), most likely because governments tightened
+measures when transmission was already rising (reverse causation). This module asks what the data
+say about the effect of stringency on transmission once that feedback is allowed for, with three
+designs, each with known limits:
 
 1. **Lagged policy with controls**: future case growth (weeks t+1 to t+3, after the reporting
    delay) on the stringency index in week t, adding country and week fixed effects (global waves
@@ -41,7 +41,7 @@ import pandas as pd
 
 from epiforecast import paths
 from epiforecast.data.panel import read_covariates, read_observations
-from epiforecast.evaluation.step7 import _fmt, _table
+from epiforecast.evaluation.cross_disease_results import _fmt, _table
 
 START, END = pd.Timestamp("2020-03-02"), pd.Timestamp("2022-12-26")
 OUT = paths.REPO_ROOT / "reports/lockdown"
@@ -245,7 +245,7 @@ def event_study(
 
 
 def learned_effect_seed(seed: int, panel: pd.DataFrame) -> pd.DataFrame:
-    """The network's own reading: the Step 8 full COVID model (seed `seed`, trained at the last
+    """The network's own reading: the full ablation COVID model (seed `seed`, trained at the last
     retraining origin as for the beta figures), and for every country-week window the change in
     log beta (middle of the window's last week) when the stringency input of every week of the
     window is raised by 10 points, everything else fixed."""
@@ -255,7 +255,7 @@ def learned_effect_seed(seed: int, panel: pd.DataFrame) -> pd.DataFrame:
     from epiforecast.evaluation.config import load_backtest_config
     from epiforecast.evaluation.windows import last_complete_week, training_windows
     from epiforecast.fitting.config import load_fitting_config
-    from epiforecast.physics_informed.step8_beta import training_cutoff
+    from epiforecast.physics_informed.ablation_beta import training_cutoff
 
     torch.set_num_threads(1)
     cfg = load_backtest_config()

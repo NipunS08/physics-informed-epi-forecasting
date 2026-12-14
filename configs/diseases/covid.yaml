@@ -8,7 +8,7 @@ model:
   groups:
     humans: [S, E, I, R]
   transmission:
-    main: { kind: constant, params: { beta: beta } }   # Step 5 swaps kind -> neural
+    main: { kind: constant, params: { beta: beta } }   # the neural ODE swaps kind -> neural
   transitions:
     - { name: infection,   source: S, target: E, rate: force_of_infection,
         args: { transmission: main, infectious: [I], normalize_by: humans } }
@@ -37,6 +37,6 @@ data:
 covariates:
   - { name: stringency_index,          source: owid_covid, field: stringency_index }
   - { name: people_vaccinated_per_100, source: owid_covid, field: people_vaccinated_per_hundred }
-  # Step 6: share of sequences from recently emerged clades (CoVariants), placed 6 weeks after
+  # Tuning input: share of sequences from recently emerged clades (CoVariants), placed 6 weeks after
   # the collection period ends (upload lag); see data/sources/covariants.py
   - { name: variant_novel_share,       source: covariants, field: novel_share }

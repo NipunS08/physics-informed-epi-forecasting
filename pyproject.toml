@@ -22,7 +22,9 @@ dependencies = [
 [project.optional-dependencies]
 torch = ["torch>=2.2", "torchdiffeq>=0.2.4"]
 plots = ["matplotlib>=3.8"]
-# Step 4 baselines: gradient boosting, small torch nets, zero-shot foundation models
+# Streamlit demo (app/streamlit_app.py): reads the committed reports only
+demo = ["streamlit>=1.40"]
+# Learned baselines: gradient boosting, small torch nets, zero-shot foundation models
 baselines = [
   "lightgbm>=4.5",
   "torch>=2.7",

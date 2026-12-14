@@ -1,6 +1,6 @@
-"""Step 7: one neural ODE for several diseases (cross-disease transfer).
+"""Cross-disease transfer: one neural ODE for several diseases.
 
-The Step 5 neural ODE has disease-specific learned parts: its state head has one output per
+The base neural ODE has disease-specific learned parts: its state head has one output per
 compartment and its beta network one output per transmission channel, so a net trained on COVID
 (SEIRS, one channel) cannot even be run on dengue (host SEIR + mosquito SEI, two channels). The
 cross-disease model replaces those parts with outputs that mean the same thing for every
@@ -19,9 +19,9 @@ through its own ODE (from its config, as before):
 Inputs are the same for every disease: the case window relative to its last value (as before),
 weather (temperature, specific humidity, rainfall: physically meaningful for respiratory and
 mosquito-borne transmission alike) and optionally the time of year. The absolute level and
-per-capita level of Step 5 are left out because their units differ by disease (reported cases,
-lab positives). Optional learned vectors per country (shared across diseases, keyed by ISO code)
-and per disease (a disease not trained on gets the zero vector).
+per-capita level of the base model are left out because their units differ by disease (reported
+cases, lab positives). Optional learned vectors per country (shared across diseases, keyed by ISO
+code) and per disease (a disease not trained on gets the zero vector).
 
 `kind: direct` is the no-physics control: the same encoder and training, with a two-layer head
 that outputs the log changes directly instead of running an ODE.
@@ -91,7 +91,7 @@ def flat_state(spec: ODESpec) -> tuple[FloatArray, FloatArray]:
     horizon, not only after 4 weeks: beta (a common factor on the channels' config values) puts
     the dominant growth rate of the infected compartments (roles E and I), linearized at the
     prior's S and R, near zero, and the infected compartments sit on that mode's eigenvector,
-    with the prior's total infected mass; beta is then set, as in Step 5, so that weekly
+    with the prior's total infected mass; beta is then set, as in the base model, so that weekly
     incidence 4 weeks later equals week 0's. Needed because the role offsets are shared:
     dengue's prior (exposed and infectious hosts at the floor) would otherwise start with a
     transient jump of weekly incidence that the shared outputs cannot remove for one disease
@@ -124,7 +124,7 @@ def flat_state(spec: ODESpec) -> tuple[FloatArray, FloatArray]:
         return float(np.max(np.linalg.eigvals(linear(float(np.exp(log_m)))[0]).real))
 
     a, b = np.log(1e-3), np.log(1e3)
-    if growth(a) > 0 or growth(b) < 0:  # no zero-growth beta within reach: keep Step 5's
+    if growth(a) > 0 or growth(b) < 0:  # no zero-growth beta within reach: keep the base model's
         return spec.prior_state.copy(), np.asarray(spec.beta_init, dtype=np.float64)
     for _ in range(60):
         mid = 0.5 * (a + b)
@@ -138,7 +138,7 @@ def flat_state(spec: ODESpec) -> tuple[FloatArray, FloatArray]:
         others = [i for i in g if i not in inf]
         share = 1.0 - state[[i for i in g if i in inf]].sum()
         state[others] *= share / state[others].sum()
-    # final level as in Step 5: no change of weekly incidence after 4 weeks from this state
+    # final level as in the base model: no change of weekly incidence after 4 weeks from this state
     # (absorbs slow drifts the linearization leaves out: waning refilling S, importation)
     y = np.zeros(spec.model.n_states)
     y[:n_comp] = state
@@ -226,7 +226,7 @@ def make_xd_net(
     """The torch module: (N, L, F) inputs -> (N, len(offsets)) predicted log changes of weekly
     incidence. `specs`: ODE index -> spec of every disease the net may be run on.
     `generation_weeks` (ODE index -> T): the network's output is weekly growth r and the ODE of
-    disease k gets g = T_k * r (rigour item 4); None: the output is g itself (Step 7)."""
+    disease k gets g = T_k * r (rigour check); None: the output is g itself (the plain model)."""
     torch = _torch()
     from torchdiffeq import odeint
 
@@ -386,7 +386,7 @@ def train_mixed(
 ) -> Any:
     """AdamW on the masked L1 loss, each step on a batch of one group (disease); groups take
     turns in a random order every round, so each gets the same number of steps. `steps`
-    defaults to the Step 4 rule (epochs over all windows, within min_steps..max_steps)."""
+    defaults to the baselines' rule (epochs over all windows, within min_steps..max_steps)."""
     torch = _torch()
     torch.manual_seed(seed)
     gen = torch.Generator().manual_seed(seed)
@@ -574,7 +574,7 @@ class CrossDiseaseODE(_Trained):
             self.settings.neural_ode.model_dump_json(),
             seed,
         )
-        if self.generation_weeks is not None:  # Step 7 cache keys unchanged
+        if self.generation_weeks is not None:  # plain cross-disease cache keys unchanged
             settings = (*settings, tuple(sorted(self.generation_weeks.items())))
         h.update(repr(settings).encode())
         return Path(self.cache_dir) / f"{h.hexdigest()[:32]}.pt"

@@ -78,5 +78,5 @@ normalization is ever stored in these files. `tests/unit/test_leakage_static.py`
 
 `filter_as_of(df, cutoff)` keeps only weeks that ended before `cutoff` (a Monday):
 `week_start + 7 days <= cutoff`. `horizon_weeks=k` additionally withholds the `k` most recent
-complete weeks (a reporting lag). Step 3's rolling backtest uses this, so the "what was known at
+complete weeks (a reporting lag). The rolling backtest uses this, so the "what was known at
 time t" rule lives in one place.

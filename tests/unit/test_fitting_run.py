@@ -1,4 +1,4 @@
-"""Step 2 runner, report and CLI on a small synthetic panel (T-FIT-RUN-*)."""
+"""Physics-fit runner, report and CLI on a small synthetic panel (T-FIT-RUN-*)."""
 
 from __future__ import annotations
 

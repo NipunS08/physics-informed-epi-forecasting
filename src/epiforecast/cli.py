@@ -39,7 +39,7 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--max-missing-share", type=float, default=0.2)
     s = sub.add_parser("show-model", help="print a disease model's equations and parameters")
     s.add_argument("disease")
-    f = sub.add_parser("fit", help="fit the physics-only models (Step 2) and write the report")
+    f = sub.add_parser("fit", help="fit the physics-only baseline models and write the report")
     f.add_argument("--diseases", nargs="+", default=["covid", "flu", "dengue"])
     f.add_argument("--countries", nargs="+", default=None, help="subset of fitting.yaml countries")
     f.add_argument("--windows", nargs="+", default=None, help="window names (e.g. pre_covid)")
@@ -47,7 +47,7 @@ def _parser() -> argparse.ArgumentParser:
     f.add_argument("--workers", type=int, default=1)
     f.add_argument("--out", type=Path, default=Path("reports/fits"))
     f.add_argument("--no-report", action="store_true", help="write the CSVs only")
-    bt = sub.add_parser("backtest", help="rolling-origin backtest (Step 3) and its report")
+    bt = sub.add_parser("backtest", help="rolling-origin backtest and its report")
     bt.add_argument("--diseases", nargs="+", default=None, help="subset of backtest.yaml diseases")
     bt.add_argument("--countries", nargs="+", default=None)
     bt.add_argument("--config", type=Path, default=None, help="backtest YAML (default configs/)")
@@ -67,7 +67,7 @@ def _parser() -> argparse.ArgumentParser:
     bt.add_argument(
         "--dev-only",
         action="store_true",
-        help="only origins before each disease's dev_end (Step 6 tuning; use another --out)",
+        help="only origins before each disease's dev_end (for tuning; use another --out)",
     )
     bt.add_argument(
         "--test-only",
@@ -84,7 +84,7 @@ def _parser() -> argparse.ArgumentParser:
         "--ablations",
         nargs="*",
         default=None,
-        help="add the models of these Step 8 ablations (none listed = every ablation) to --models",
+        help="add the models of these ablations (none listed = every ablation) to --models",
     )
     bt.add_argument(
         "--job-cache",

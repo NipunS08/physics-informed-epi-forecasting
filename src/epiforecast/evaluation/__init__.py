@@ -1,4 +1,4 @@
-"""Step 3 evaluation: leakage-free rolling-origin backtest of point forecasts, with MAE,
+"""Evaluation: leakage-free rolling-origin backtest of point forecasts, with MAE,
 MASE, interval coverage, and results by disease, horizon and wave phase."""
 
 from epiforecast.evaluation.backtest import (

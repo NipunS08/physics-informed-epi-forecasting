@@ -62,7 +62,7 @@ PARAM_ARG_KEYS: tuple[str, ...] = ("param",)
 
 class ModelConfig(_Strict):
     name: str
-    time_unit: Literal["day"] = "day"  # AD-5; only "day" supported in Step 1
+    time_unit: Literal["day"] = "day"  # AD-5; only "day" is supported
     groups: dict[str, list[str]]  # population groups -> compartments
     transitions: list[TransitionConfig]
     counters: dict[str, str] = Field(default_factory=dict)  # counter -> transition name

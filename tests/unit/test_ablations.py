@@ -1,4 +1,4 @@
-"""Step 8 ablations: config expansion into single-seed variants, the no-physics control,
+"""Ablations: config expansion into single-seed variants, the no-physics control,
 training-country subsets, the resumable job cache, and leakage for the new variants."""
 
 from __future__ import annotations
@@ -213,7 +213,7 @@ def _scored(cfg: object, worse_by: float) -> pd.DataFrame:
 
 
 def test_compare_reports_seed_means_and_ratio() -> None:
-    from epiforecast.evaluation.step8 import compare, summary, summary_frame
+    from epiforecast.evaluation.ablation_results import compare, summary, summary_frame
 
     cfg = _cfg()
     fc = _scored(cfg, worse_by=1.5)

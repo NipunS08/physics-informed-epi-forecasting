@@ -1,4 +1,4 @@
-"""Step 5 main model: a neural ODE whose transmission rate is a network of the inputs.
+"""Main model: a neural ODE whose transmission rate is a network of the inputs.
 
 For one forecast window (a location, the weeks up to its last visible week):
 
@@ -7,25 +7,25 @@ For one forecast window (a location, the weeks up to its last visible week):
    dengue; standardized with statistics of the training windows), the time of year (if
    ``ode_calendar``), the per-capita level and the anchor level. It returns a latent vector h;
 2. h gives the compartment fractions at the start of the last visible week (softmax per group,
-   centred on the Step 2 prior state) and, through a second network, beta(t) = NN(h, t, time of
+   centred on the physics-fit prior state) and, through a second network, beta(t) = NN(h, t, time of
    year of t) for every transmission channel, bounded by the config's beta bounds;
 3. the disease's own compartment ODE (``models.builder``, channels of kind ``neural``) runs over
    that week and the forecast weeks with torchdiffeq; all other rates keep their config values;
 4. the forecast is the change of weekly incidence (the observation counter's weekly increase)
    relative to the last visible week: offset_k = log(dC_k / dC_0), so the reporting rate rho
-   cancels. Like the Step 4 models it predicts log1p changes from the anchor and is trained on
+   cancels. Like the learned baselines it predicts log1p changes from the anchor and is trained on
    the L1 loss, global per disease, from scratch at the first origin of every block.
 
 Future covariates are never used: covariates enter only through the encoder (weeks up to the
 cutoff); beta over the forecast weeks depends on h, on time since the cutoff and on the calendar.
 
-Step 6 options: a learned vector per location (``location_embedding``) joins the encoder's
+Tuning options: a learned vector per location (``location_embedding``) joins the encoder's
 static inputs, the only country-specific parameters (the beta network and the ODE stay shared);
 ``PerLocationNeuralODE`` trains one model per location instead of one for all.
 
-Step 8 ablation ``kind="direct"``: the no-physics control. The same encoder (GRU, static
+Ablation ``kind="direct"``: the no-physics control. The same encoder (GRU, static
 inputs, location vector) and training; h goes through a two-layer head that outputs the log
-changes directly, with no beta, no compartments and no ODE (as the Step 7 control).
+changes directly, with no beta, no compartments and no ODE (as the cross-disease control).
 """
 
 from __future__ import annotations
@@ -110,7 +110,7 @@ def make_ode_net(
 ) -> Any:
     """The torch module: (N, L, F) inputs -> (N, len(offsets)) predicted log changes. With
     `embedding` > 0 the last input column is a location index (0 = unknown, 1..n_locations).
-    `kind` ``direct``: a plain head instead of beta(t) and the ODE (Step 8 control)."""
+    `kind` ``direct``: a plain head instead of beta(t) and the ODE (ablation control)."""
     torch = _torch()
     from torchdiffeq import odeint, odeint_adjoint
 
@@ -248,9 +248,9 @@ class NeuralODEModel(_Trained):
     spec: ODESpec
     inputs: tuple[str, ...] = ()
     use_calendar: bool = True
-    location_embedding: int = 0  # Step 6b: size of the per-location vector (0 = none)
-    n_seeds: int = 1  # Step 6d: average the predictions of nets trained from seeds seed..+n-1
-    kind: str = "ode"  # Step 8: "direct" = the same network without the ODE (no physics)
+    location_embedding: int = 0  # size of the per-location vector (0 = none)
+    n_seeds: int = 1  # average the predictions of nets trained from seeds seed..+n-1
+    kind: str = "ode"  # "direct" = the same network without the ODE (no physics)
 
     @property
     def input_covariates(self) -> tuple[str, ...] | None:
@@ -301,8 +301,8 @@ class NeuralODEModel(_Trained):
 
 @dataclass(frozen=True, kw_only=True)
 class PerLocationNeuralODE(NeuralODEModel):
-    """Step 6b: one neural ODE per location, each trained only on its own location's windows
-    (same architecture and training settings as the global model). A location with fewer
+    """Per-country option: one neural ODE per location, each trained only on its own location's
+    windows (same architecture and training settings as the global model). A location with fewer
     than `min_samples` windows at the training origin gets no forecast in that block."""
 
     min_samples: int = 4

@@ -1,4 +1,4 @@
-"""Lockdown analysis (rigour item 5): estimators recover known effects; events are found."""
+"""Lockdown analysis (rigour check): estimators recover known effects; events are found."""
 
 from __future__ import annotations
 

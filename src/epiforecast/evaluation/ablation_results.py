@@ -1,23 +1,23 @@
-"""Step 8 tables: ablations of the Step 6 neural ODE from the saved, scored forecasts.
+"""Ablation tables: ablations of the tuned neural ODE from the saved, scored forecasts.
 
-Reads ``reports/step8/forecasts.csv.gz`` (naive and every ablation's single-seed models, from
-``make step8``) and, for the ensemble section, the Step 6 models in
+Reads ``reports/ablations/forecasts.csv.gz`` (naive and every ablation's single-seed models, from
+``make ablations``) and, for the ensemble section, the tuned models in
 ``reports/backtest/forecasts.csv.gz``. Every comparison is scored on its own common set (the
 cells where naive and every seed of both variants have an error), on the test period only
 (origins on or after each disease's dev_end; scored once).
 
 For each ablation and disease:
 
-- relative MAE vs naive (Step 3 definition) of every seed, reported as the mean and spread;
+- relative MAE vs naive (backtest definition) of every seed, reported as the mean and spread;
 - the ratio of the seed-averaged model's relative MAE to the full model's (the error of each
   cell averaged over seeds, i.e. the expected error of one randomly seeded net), with a
-  95% moving-block bootstrap interval over origins (``step7.bootstrap_ratio``);
+  95% moving-block bootstrap interval over origins (``cross_disease_results.bootstrap_ratio``);
 - in how many seeds the ablation is worse than the full model with the same seed.
 
 The country-count ablation is scored on the countries it forecasts (BRA, COL, PER).
-Writes ``reports/step8/RESULTS.md`` and ``reports/step8/ablation_summary.csv``.
+Writes ``reports/ablations/RESULTS.md`` and ``reports/ablations/ablation_summary.csv``.
 
-    uv run python -m epiforecast.evaluation.step8
+    uv run python -m epiforecast.evaluation.ablation_results
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ import pandas as pd
 
 from epiforecast import paths
 from epiforecast.evaluation.config import BacktestConfig, load_backtest_config
-from epiforecast.evaluation.step7 import (
+from epiforecast.evaluation.cross_disease_results import (
     BLOCK_ORIGINS,
     KEYS,
     _fmt,
@@ -44,7 +44,7 @@ from epiforecast.evaluation.step7 import (
 REFERENCE = "full"
 # readable labels for the write-up (ablation name -> what is switched off or changed)
 LABELS = {
-    "full": "full model (Step 6 tuned, single seeds)",
+    "full": "full model (tuned, single seeds)",
     "direct": "physics off (same network, no ODE)",
     "noinputs": "all inputs off (case history only)",
     "weather": "weather swapped (COVID +, flu and dengue -)",
@@ -265,9 +265,9 @@ def seed_mean_rows(fc: pd.DataFrame, models: Sequence[str], name: str) -> pd.Dat
 
 
 def ensemble_section(
-    step8: pd.DataFrame, backtest: pd.DataFrame, cfg: BacktestConfig, draws: int = 1000
+    ablation: pd.DataFrame, backtest: pd.DataFrame, cfg: BacktestConfig, draws: int = 1000
 ) -> list[str]:
-    """Ensemble vs each model alone (Step 6 forecasts, not retrained), and whether the
+    """Ensemble vs each model alone (tuned-model forecasts, not retrained), and whether the
     ensemble's gain needs the physics: the 5-seed full model vs the 5-seed no-physics model,
     each averaged with Chronos and TimesFM."""
     lines: list[str] = []
@@ -292,11 +292,11 @@ def ensemble_section(
     # physics in the ensemble
     pairs = []
     for d in diseases:
-        full = seed_models(step8, cfg, REFERENCE, d)
-        direct = seed_models(step8, cfg, "direct", d)
+        full = seed_models(ablation, cfg, REFERENCE, d)
+        direct = seed_models(ablation, cfg, "direct", d)
         if not full or not direct:
             continue
-        s8 = step8[step8["disease"] == d]
+        s8 = ablation[ablation["disease"] == d]
         fm = backtest[
             (backtest["disease"] == d) & backtest["model"].isin(["chronos", "timesfm", "naive"])
         ]
@@ -354,7 +354,7 @@ def ensemble_section(
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
-        "--step8", type=Path, default=paths.REPO_ROOT / "reports/step8/forecasts.csv.gz"
+        "--forecasts", type=Path, default=paths.REPO_ROOT / "reports/ablations/forecasts.csv.gz"
     )
     ap.add_argument(
         "--backtest", type=Path, default=paths.REPO_ROOT / "reports/backtest/forecasts.csv.gz"
@@ -363,16 +363,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
     cfg = load_backtest_config()
-    fc = load(args.step8)
+    fc = load(args.forecasts)
     rows = summary(fc, cfg, args.draws)
-    out_dir = args.out or args.step8.parent
+    out_dir = args.out or args.forecasts.parent
     summary_frame(rows).to_csv(out_dir / "ablation_summary.csv", index=False, float_format="%.4g")
     diseases = list(cfg.diseases)
     lines = [
-        "# Step 8: ablations",
+        "# Ablations",
         "",
-        "Generated by `python -m epiforecast.evaluation.step8` from"
-        " `reports/step8/forecasts.csv.gz` (ensemble section: `reports/backtest/forecasts.csv.gz`)."
+        "Generated by `python -m epiforecast.evaluation.ablation_results` from"
+        " `reports/ablations/forecasts.csv.gz`"
+        " (ensemble section: `reports/backtest/forecasts.csv.gz`)."
         " Test period only (origins on or after each disease's dev_end), each comparison on its"
         " own common set. Relative MAE vs naive (< 1 beats naive). Ratios are the ablation's"
         " seed-averaged relative MAE over the full model's (> 1: switching the part off hurts),"

@@ -2,7 +2,7 @@ schema_version: 1
 disease: flu
 description: >
   SIRS with sinusoidal seasonal forcing of transmission and a small importation rate
-  (Step 2: without it the deterministic model fades out between seasons).
+  (physics baselines: without it the deterministic model fades out between seasons).
 model:
   name: sirs_seasonal
   time_unit: day
@@ -44,5 +44,5 @@ covariates:
   - { name: woy_sin,        source: calendar, field: week_of_year, transform: sin }
   - { name: woy_cos,        source: calendar, field: week_of_year, transform: cos }
   - { name: temperature_c,  source: weather,  field: temperature_2m_mean }
-  # Step 6: weekly mean specific humidity (g/kg) from Open-Meteo dew point and surface pressure
+  # Tuning input: weekly mean specific humidity (g/kg) from Open-Meteo dew point and surface pressure
   - { name: specific_humidity_gkg, source: weather_humidity, field: specific_humidity }

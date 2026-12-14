@@ -1,7 +1,7 @@
-"""Generation-time scales for cross-disease transfer (rigour item 4, docs/decisions.md
+"""Generation-time scales for cross-disease transfer (generation-time check, docs/decisions.md
 "Generation-time-aware transfer").
 
-Step 7's shared network outputs g = log(beta / beta_flat), the same for every disease. The same
+The plain shared network outputs g = log(beta / beta_flat), the same for every disease. The same
 g means very different weekly growth for a disease with a 3-day generation time (flu) and one
 with a 3-week cycle through the mosquito (dengue), which is the likely reason the ODE
 transferred worse than a network that predicts weekly growth directly.

@@ -2,7 +2,7 @@
 
 The out-of-window check forecasts ``forecast_weeks`` past each window and compares with the
 observed weeks that follow, next to a naive forecast (the window's last observed value).
-It is a quick sanity check, not the Step 3 backtest (no as-of vintages, no intervals).
+It is a quick sanity check, not the backtest (no as-of vintages, no intervals).
 """
 
 from __future__ import annotations

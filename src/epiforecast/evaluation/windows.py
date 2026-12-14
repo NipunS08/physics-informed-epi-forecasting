@@ -1,12 +1,12 @@
-"""Input windows for the Step 4 baselines trained here (LightGBM, LSTM, PatchTST).
+"""Input windows for the learned baselines trained here (LightGBM, LSTM, PatchTST).
 
 Every series is put on the log1p scale and a window is expressed relative to its *anchor*, the
 last observed value in it, so one global model can learn from countries whose counts differ by
 orders of magnitude. A model predicts ``log1p(y[e + k]) - anchor`` for the forecast offsets k
 (weeks after the window's last week e); the forecast is ``expm1(anchor + prediction)``.
 
-Step 5 adds optional covariate windows (``Windows.z``) and the log population of each window's
-location, used by the neural ODE. Covariates are forward-filled along the as-of series (so a
+For the neural ODE there are optional covariate windows (``Windows.z``) and the log population
+of each window's location. Covariates are forward-filled along the as-of series (so a
 week only ever borrows an earlier week's value) and missing values before the first report are 0.
 
 Everything here works on the as-of slice it is given: training windows end at weeks the slice
@@ -98,9 +98,9 @@ class Windows:
     y: FloatArray  # (N, H) log1p target minus the anchor
     end_week: pd.DatetimeIndex  # (N,) week_start of each window's last week
     offsets: tuple[int, ...]  # weeks after end_week of each target column
-    z: FloatArray | None = None  # (N, L, C) covariates of every week (Step 5), if asked for
+    z: FloatArray | None = None  # (N, L, C) covariates of every week, if asked for
     log_pop: FloatArray | None = None  # (N,) log population of each window's location
-    location: NDArray[np.str_] | None = None  # (N,) location of each window (Step 6)
+    location: NDArray[np.str_] | None = None  # (N,) location of each window
 
     def __len__(self) -> int:
         return len(self.anchor)
@@ -218,7 +218,7 @@ class Context:
     end_week: pd.Timestamp
     offsets: tuple[int, ...]
     note: str = ""
-    z: FloatArray | None = None  # (L, C) covariates (Step 5)
+    z: FloatArray | None = None  # (L, C) covariates
     log_pop: float = float("nan")
     location: str = ""
 

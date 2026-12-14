@@ -1,13 +1,13 @@
-"""Rigour fixes 1 and 2: the dev/test boundary and reporting delays (docs/decisions.md
+"""Rigour fixes: the dev/test boundary and reporting delays (docs/decisions.md
 "Rigour fixes"). Reads saved, scored forecasts only and writes ``reports/rigour/RESULTS.md``.
 
-1. **Boundary.** Every dev choice of Steps 6 and 7 is re-made with dev targets that ended by
-   each disease's dev_end (``periods``), and for Step 7 from a dev run that read no disease's
-   weeks after its own dev_end (``reports/step7_dev_clean``). Old = the rule used until
+1. **Boundary.** Every tuning and cross-disease dev choice is re-made with dev targets that ended by
+   each disease's dev_end (``periods``), and for cross-disease from a dev run that read no disease's
+   weeks after its own dev_end (``reports/cross_disease_dev_clean``). Old = the rule used until
    December 2026 (dev = origin before dev_end, data of other diseases up to the origin).
-2. **Reporting lag.** The headline comparisons of Steps 6, 7 and 8 at a simulated reporting
-   lag of 0, 1 and 2 weeks: at each origin every model (naive included) sees only weeks that
-   ended at least `lag` weeks before it, and horizon 1 is still the week starting at the
+2. **Reporting lag.** The headline comparisons (tuned, cross-disease, ablations) at a simulated
+   reporting lag of 0, 1 and 2 weeks: at each origin every model (naive included) sees only weeks
+   that ended at least `lag` weeks before it, and horizon 1 is still the week starting at the
    origin. Lag 0 is the saved retrospective backtest (test origins); lags 1 and 2 come from
    ``make lag LAG=k`` (test origins only, same training origins as the full run).
 
@@ -25,8 +25,9 @@ import numpy as np
 import pandas as pd
 
 from epiforecast import paths
+from epiforecast.evaluation.ablation_results import compare
 from epiforecast.evaluation.config import BacktestConfig, load_backtest_config
-from epiforecast.evaluation.step7 import (
+from epiforecast.evaluation.cross_disease_results import (
     BLOCK_ORIGINS,
     KEYS,
     _fmt,
@@ -34,7 +35,6 @@ from epiforecast.evaluation.step7 import (
     bootstrap_ratio,
     rel_mae,
 )
-from epiforecast.evaluation.step8 import compare
 
 REPORTS = paths.REPO_ROOT / "reports"
 COLS = [*KEYS, "model", "point", "observed", "abs_err", "target_week", "phase"]
@@ -111,9 +111,9 @@ class Choice:
     candidates: dict[str, list[str]]  # label -> models whose dev rel MAEs are averaged
 
 
-STEP6_STAGE_A = {
+TUNING_STAGE_A = {
     "covid": {
-        "Step 5 neural ODE": ["neural_ode", "neural_ode_seed1", "neural_ode_seed2"],
+        "base neural ODE": ["neural_ode", "neural_ode_seed1", "neural_ode_seed2"],
         "+ variant share": [
             "neural_ode_variant",
             "neural_ode_variant_s1",
@@ -122,29 +122,29 @@ STEP6_STAGE_A = {
         "+ per-country vector": ["neural_ode_embed", "neural_ode_embed_s1", "neural_ode_embed_s2"],
     },
     "flu": {
-        "Step 5 neural ODE": ["neural_ode", "neural_ode_seed1", "neural_ode_seed2"],
+        "base neural ODE": ["neural_ode", "neural_ode_seed1", "neural_ode_seed2"],
         "+ humidity": ["neural_ode_humidity", "neural_ode_humidity_s1", "neural_ode_humidity_s2"],
         "+ per-country vector": ["neural_ode_embed", "neural_ode_embed_s1", "neural_ode_embed_s2"],
     },
     "dengue": {
-        "Step 5 neural ODE": ["neural_ode", "neural_ode_seed1", "neural_ode_seed2"],
+        "base neural ODE": ["neural_ode", "neural_ode_seed1", "neural_ode_seed2"],
         "+ per-country vector": ["neural_ode_embed", "neural_ode_embed_s1", "neural_ode_embed_s2"],
     },
 }
-STEP6_STAGE_B = {
+TUNING_STAGE_B = {
     "stage A choice": ["neural_ode_b_base"],
     "hidden 64": ["neural_ode_b_h64"],
     "shorter window": ["neural_ode_b_ctx_short"],
     "longer window": ["neural_ode_b_ctx_long"],
 }
-# Step 7 input choice: lowest mean over the six (single, leave-one-out) x disease dev scores.
+# Cross-disease input choice: lowest mean over the six (single, leave-one-out) x disease dev scores.
 # The old run named today's case-history-only models xd_*_cases.
-STEP7_INPUTS = {
+XD_INPUTS = {
     "weather, 52 weeks": ("xd_single_weather", "xd_lodo_weather"),
     "case history only, 52 weeks": ("xd_single", "xd_lodo"),
     "weather, 26 weeks": ("xd_single_c26", "xd_lodo_c26"),
 }
-STEP7_RECIPE = {
+XD_RECIPE = {
     "pretrained as is": "xd_cv8_zero",
     "30 steps": "xd_cv8_t30",
     "100 steps": "xd_cv8_t100",
@@ -156,8 +156,8 @@ STEP7_RECIPE = {
 def _dev_rel(
     fc: pd.DataFrame, cfg: BacktestConfig, d: str, models: list[str], rule: str
 ) -> dict[str, float]:
-    """Dev rel MAE of every model on their common cells (the Step 6/7 dev reports' common
-    set: every model of the dev run that is compared)."""
+    """Dev rel MAE of every model on their common cells (the tuning or cross-disease dev
+    report's common set: every model of the dev run that is compared)."""
     w = dev_cells(wide(fc, d, models), cfg, d, rule)
     return {m: rel_mae(w, m) for m in models} | {"_cells": float(len(w))}
 
@@ -166,7 +166,7 @@ def _pick(scores: dict[str, float]) -> str:
     return min(scores, key=lambda k: scores[k])
 
 
-def step6_selection(fc: pd.DataFrame, cfg: BacktestConfig) -> tuple[list[str], bool]:
+def tuning_selection(fc: pd.DataFrame, cfg: BacktestConfig) -> tuple[list[str], bool]:
     """Stage A (mean of seeds 0-2) and stage B tables, old vs new rule; True if every
     choice is unchanged."""
     rows = []
@@ -177,7 +177,7 @@ def step6_selection(fc: pd.DataFrame, cfg: BacktestConfig) -> tuple[list[str], b
     for d in DISEASES:
         models = models_by_d[d]
         rel = {r: _dev_rel(fc, cfg, d, models, r) for r in ("old", "new")}
-        for stage, cands in (("A", STEP6_STAGE_A[d]), ("B", STEP6_STAGE_B)):
+        for stage, cands in (("A", TUNING_STAGE_A[d]), ("B", TUNING_STAGE_B)):
             score = {
                 r: {k: float(np.mean([rel[r][m] for m in ms])) for k, ms in cands.items()}
                 for r in ("old", "new")
@@ -203,20 +203,20 @@ def step6_selection(fc: pd.DataFrame, cfg: BacktestConfig) -> tuple[list[str], b
     return _table(rows, head), same
 
 
-def step7_selection(
+def cross_disease_selection(
     old: pd.DataFrame, new: pd.DataFrame, cfg: BacktestConfig
 ) -> tuple[list[str], bool]:
     old = old.replace({"model": {"xd_single_cases": "xd_single", "xd_lodo_cases": "xd_lodo"}})
-    inputs = [m for pair in STEP7_INPUTS.values() for m in pair]
+    inputs = [m for pair in XD_INPUTS.values() for m in pair]
     rows = []
     means: dict[str, dict[str, float]] = {}
     for label, fc, rule in (("old", old, "old"), ("new", new, "new")):
         cells = {}
-        per: dict[str, list[float]] = {k: [] for k in STEP7_INPUTS}
+        per: dict[str, list[float]] = {k: [] for k in XD_INPUTS}
         for d in DISEASES:
             rel = _dev_rel(fc, cfg, d, inputs, rule)
             cells[d] = rel["_cells"]
-            for k, (s, lo) in STEP7_INPUTS.items():
+            for k, (s, lo) in XD_INPUTS.items():
                 per[k] += [rel[s], rel[lo]]
         means[label] = {k: float(np.mean(v)) for k, v in per.items()}
         for k, v in per.items():
@@ -240,17 +240,17 @@ def step7_selection(
     rec_rows = []
     picks = {}
     for label, fc, rule in (("old", old, "old"), ("new", new, "new")):
-        rel = _dev_rel(fc, cfg, "covid", list(STEP7_RECIPE.values()), rule)
-        sc = {k: rel[m] for k, m in STEP7_RECIPE.items()}
+        rel = _dev_rel(fc, cfg, "covid", list(XD_RECIPE.values()), rule)
+        sc = {k: rel[m] for k, m in XD_RECIPE.items()}
         picks[label] = _pick(sc)
-        rec_rows.append([label, *[_fmt(sc[k]) for k in STEP7_RECIPE], f"{rel['_cells']:.0f}"])
-    lines += _table(rec_rows, ["run", *STEP7_RECIPE, "dev cells"])
+        rec_rows.append([label, *[_fmt(sc[k]) for k in XD_RECIPE], f"{rel['_cells']:.0f}"])
+    lines += _table(rec_rows, ["run", *XD_RECIPE, "dev cells"])
     return lines, inp_same and picks["old"] == picks["new"]
 
 
 # ---------------------------------------------------------------- headline comparisons
 
-STEP6_MODELS = (
+HEADLINE_MODELS = (
     "naive",
     "lightgbm",
     "chronos",
@@ -263,7 +263,7 @@ STEP6_MODELS = (
 
 
 def with_tuned_and_ensembles(fc: pd.DataFrame, rebuild: bool) -> pd.DataFrame:
-    """Add the Step 6 tuned model rebuilt from its seeds (``rebuild``: the 3-seed model is the
+    """Add the tuned model rebuilt from its seeds (``rebuild``: the 3-seed model is the
     mean of the predicted log changes of seeds 0-2, i.e. the geometric mean of the seeds'
     forecasts + 1) and the equal-weight ensembles ens_fm and ens_node_fm."""
     parts = [fc]
@@ -300,7 +300,7 @@ def with_tuned_and_ensembles(fc: pd.DataFrame, rebuild: bool) -> pd.DataFrame:
 @dataclass
 class Headline:
     lag: int
-    step6: pd.DataFrame  # disease x model test rel MAE
+    models: pd.DataFrame  # disease x model test rel MAE
     ratios: dict[tuple[str, str], tuple[float, float, float]]  # (comparison, disease) -> ratio
     cells: dict[str, int]
 
@@ -311,7 +311,7 @@ RATIOS = (
     ("tuned NODE / LightGBM", "neural_ode_tuned", "lightgbm"),
     ("NODE + FMs / FMs (ens_node_fm / ens_fm)", "ens_node_fm", "ens_fm"),
 )
-STEP7_RATIOS = (
+XD_RATIOS = (
     ("never saw it / trained on it (xd_lodo / xd_single)", "xd_lodo", "xd_single"),
     ("physics / no physics, never saw it", "xd_lodo", "xd_lodo_direct"),
     ("physics / no physics, trained on it", "xd_single", "xd_single_direct"),
@@ -320,8 +320,8 @@ STEP7_RATIOS = (
 
 def headline(
     main: pd.DataFrame,
-    step8: pd.DataFrame,
-    step7: pd.DataFrame,
+    ablation: pd.DataFrame,
+    xd: pd.DataFrame,
     cfg: BacktestConfig,
     lag: int,
     draws: int,
@@ -330,18 +330,18 @@ def headline(
     ratios: dict[tuple[str, str], tuple[float, float, float]] = {}
     cells = {}
     for d in DISEASES:
-        w = test_cells(wide(main, d, STEP6_MODELS), cfg, d)
+        w = test_cells(wide(main, d, HEADLINE_MODELS), cfg, d)
         cells[d] = len(w)
-        rows += [{"disease": d, "model": m, "rel_mae": rel_mae(w, m)} for m in STEP6_MODELS[1:]]
+        rows += [{"disease": d, "model": m, "rel_mae": rel_mae(w, m)} for m in HEADLINE_MODELS[1:]]
         for label, a, b in RATIOS:
             ratios[(label, d)] = bootstrap_ratio(w, a, b, BLOCK_ORIGINS[d], draws)
-        for label, a, b in STEP7_RATIOS:
-            w7 = test_cells(wide(step7, d, [a, b]), cfg, d)
+        for label, a, b in XD_RATIOS:
+            w7 = test_cells(wide(xd, d, [a, b]), cfg, d)
             ratios[(label, d)] = (
                 bootstrap_ratio(w7, a, b, BLOCK_ORIGINS[d], draws) if len(w7) else (np.nan,) * 3
             )
-        r = compare(step8, cfg, "direct", d, draws)
-        ratios[("physics off / on (Step 8; 5 seeds, 3 at lag 2)", d)] = (
+        r = compare(ablation, cfg, "direct", d, draws)
+        ratios[("physics off / on (ablations; 5 seeds, 3 at lag 2)", d)] = (
             (r.ratio, r.lo, r.hi) if r else (np.nan,) * 3
         )
     return Headline(lag, pd.DataFrame(rows), ratios, cells)
@@ -351,7 +351,7 @@ def growth(mains: dict[int, pd.DataFrame], cfg: BacktestConfig) -> list[str]:
     """MAE at each lag relative to lag-0 naive, on the test cells every lag and model share:
     how much each model loses when the latest weeks are not yet reported."""
     rows = []
-    models = [m for m in STEP6_MODELS]
+    models = [m for m in HEADLINE_MODELS]
     for d in DISEASES:
         ws = {}
         for lag, fc in mains.items():
@@ -383,24 +383,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     cfg = load_backtest_config()
     lines = ["# Rigour fixes: dev/test boundary and reporting delays", ""]
 
-    s6, same6 = step6_selection(read(REPORTS / "step6_dev/forecasts.csv.gz"), cfg)
-    lines += ["## 1. Dev/test boundary: Step 6 choices re-made", "", *s6, ""]
-    lines += [f"Every Step 6 choice unchanged: **{same6}**.", ""]
-    clean = REPORTS / "step7_dev_clean/forecasts.csv.gz"
+    s6, same6 = tuning_selection(read(REPORTS / "tuning_dev/forecasts.csv.gz"), cfg)
+    lines += ["## 1. Dev/test boundary: tuning choices re-made", "", *s6, ""]
+    lines += [f"Every tuning choice unchanged: **{same6}**.", ""]
+    clean = REPORTS / "cross_disease_dev_clean/forecasts.csv.gz"
     if clean.is_file():
-        sel7, same7 = step7_selection(
-            read(REPORTS / "step7_dev/forecasts.csv.gz"), read(clean), cfg
+        sel7, same7 = cross_disease_selection(
+            read(REPORTS / "cross_disease_dev/forecasts.csv.gz"), read(clean), cfg
         )
-        lines += ["## 1. Dev/test boundary: Step 7 choices re-made", "", *sel7, ""]
-        lines += [f"Every Step 7 choice unchanged: **{same7}**.", ""]
+        lines += ["## 1. Dev/test boundary: cross-disease choices re-made", "", *sel7, ""]
+        lines += [f"Every cross-disease choice unchanged: **{same7}**.", ""]
 
     # test numbers are unchanged by the new rule (test = origins on or after dev_end, as
     # before); the strict check drops the target weeks that were also scored as dev
     t_main = read(REPORTS / "backtest/forecasts.csv.gz")
-    t_main = t_main[t_main["model"].isin(STEP6_MODELS)]
-    t8 = read(REPORTS / "step8/forecasts.csv.gz")
+    t_main = t_main[t_main["model"].isin(HEADLINE_MODELS)]
+    t8 = read(REPORTS / "ablations/forecasts.csv.gz")
     t8 = t8[t8["model"].str.contains("_ab_full_|_ab_direct_|^naive$", regex=True)]
-    t7 = read(REPORTS / "step7/forecasts.csv.gz")
+    t7 = read(REPORTS / "cross_disease/forecasts.csv.gz")
     h_all = headline(t_main, t8, t7, cfg, 0, args.draws)
     h_strict = headline(
         drop_shared(t_main, cfg), drop_shared(t8, cfg), drop_shared(t7, cfg), cfg, 0, args.draws
@@ -417,10 +417,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     for lag in args.lags:
         if lag == 0:
             main_fc = read(REPORTS / "backtest/forecasts.csv.gz")
-            main_fc = main_fc[main_fc["model"].isin(STEP6_MODELS)]
-            s8 = read(REPORTS / "step8/forecasts.csv.gz")
+            main_fc = main_fc[main_fc["model"].isin(HEADLINE_MODELS)]
+            s8 = read(REPORTS / "ablations/forecasts.csv.gz")
             s8 = s8[s8["model"].str.contains("_ab_full_|_ab_direct_|^naive$", regex=True)]
-            s7 = read(REPORTS / "step7/forecasts.csv.gz")
+            s7 = read(REPORTS / "cross_disease/forecasts.csv.gz")
             main_fc = with_tuned_and_ensembles(main_fc, rebuild=False)
         else:
             base = REPORTS / f"lag/lag{lag}"
@@ -429,8 +429,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             raw = read(base / "forecasts.csv.gz")
             s8 = raw[raw["model"].str.contains("_ab_full_|_ab_direct_|^naive$", regex=True)]
             main_fc = with_tuned_and_ensembles(raw, rebuild=True)
-            main_fc = main_fc[main_fc["model"].isin(STEP6_MODELS)]
-            p7 = REPORTS / f"lag/lag{lag}_step7/forecasts.csv.gz"
+            main_fc = main_fc[main_fc["model"].isin(HEADLINE_MODELS)]
+            p7 = REPORTS / f"lag/lag{lag}_cross_disease/forecasts.csv.gz"
             s7 = read(p7) if p7.is_file() else raw.iloc[0:0]
         mains[lag] = main_fc
         heads[lag] = headline(main_fc, s8, s7, cfg, lag, args.draws)
@@ -440,10 +440,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         lines += ["## 2. Reporting delays: headline comparisons by lag (test period)", ""]
         rows = []
         for d in DISEASES:
-            for m in STEP6_MODELS[1:]:
+            for m in HEADLINE_MODELS[1:]:
                 r = [d, m]
                 for lag in lags:
-                    t = heads[lag].step6
+                    t = heads[lag].models
                     r.append(_fmt(float(t[(t.disease == d) & (t.model == m)]["rel_mae"].iloc[0])))
                 rows.append(r)
             rows.append([d, "cells", *[str(heads[lag].cells[d]) for lag in lags]])
