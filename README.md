@@ -11,7 +11,8 @@ builder that runs on NumPy (for SciPy fitting) and PyTorch (for neural ODEs). Th
 each disease's ODE and lets a network learn the transmission rate β(t) from recent cases, policy
 and weather; it is trained end to end through the ODE solver.
 
-The write-up is in [`docs/paper/`](docs/paper/) (LaTeX; CI builds the PDF), and an interactive
+The paper is [`Does Epidemic Physics Help a Neural Forecaster.pdf`](Does%20Epidemic%20Physics%20Help%20a%20Neural%20Forecaster.pdf)
+(LaTeX source in [`docs/paper/`](docs/paper/); CI builds the PDF), and an interactive
 demo is in [`app/`](app/).
 
 ## Headline results
