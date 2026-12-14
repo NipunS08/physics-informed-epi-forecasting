@@ -23,29 +23,26 @@
 \maketitle
 
 \begin{abstract}
-We ask two questions about physics-informed deep learning for epidemic forecasting: does forcing a
-neural network's forecasts through a compartmental model make them more accurate, and can a model
-trained on some diseases forecast one it has never seen? We build one disease-agnostic framework in
-which each disease's compartmental model (SEIRS for COVID-19, seasonal SIRS for influenza, a
-host--vector SEIR--SEI model for dengue) is defined in configuration, and a neural network supplies
-the time-varying transmission rate $\beta(t)$ from recent cases and covariates. The model is trained
-end to end through the ODE solver and scored in a leakage-checked retrospective backtest of 1--4 week
-forecasts across nine countries, against classical, learned and zero-shot foundation-model baselines,
-with settings chosen on a development period only. The neural ODE reduces relative mean absolute
-error against a naive forecast to 0.76 (COVID-19), 0.78 (influenza) and 0.72 (dengue) on the test
-period, 42--62\% below the same compartmental models refitted at every origin. It is the best or
-tied-best model trained on this data, close to the Chronos and TimesFM foundation models, and adding
-it to an ensemble with them lowers error by about 3\%. Ablations show the accuracy does not come
-from the physics: replacing the ODE with a plain output head on the same network changes error by
-0--2\% with every interval including no change, while the data inputs matter (weather for influenza,
-policy stringency and multi-country training for COVID-19). Cross-disease transfer fails: a model
-that never saw the target disease is 16--119\% worse than one trained on it, and worse than the same
-network without physics; scaling the network's output by each disease's generation time repairs part
-of this for COVID-19 and influenza but not for dengue. The physics' value is an interpretable
-$\beta(t)$ that is stable across seeds and tracks known events (the Omicron wave, influenza and
-dengue seasons). We show it is not an early-warning signal beyond season and recent trend, and that
-its link to lockdown stringency reflects governments responding to epidemics, not a measured policy
-effect. Conclusions hold with a simulated one-week reporting delay and weaken at two weeks.
+We test whether building a compartmental model into a neural forecaster improves 1--4 week
+forecasts of reported COVID-19, influenza and dengue cases. In a retrospective backtest across nine
+countries (three for dengue), with every setting chosen on a development period, we compare a neural
+ODE, in which a network sets the transmission rate $\beta(t)$ of each disease's compartmental model
+(SEIRS, seasonal SIRS and host--vector SEIR--SEI), with a model that uses the same encoder and inputs
+but predicts the change in cases directly. Removing the ODE changes the point estimate of forecast
+error by 0--2\% (ratios 1.02, 1.01 and 1.00), and all three 95\% intervals include no difference. In a
+separate test of transfer to a disease left out of training, the direct-output model is more accurate
+for each held-out disease: the ODE model's error is 9\%, 78\% and 16\% higher. Rescaling the ODE
+model's output by each disease's generation time closes this gap only for COVID-19. The data inputs
+matter more than the ODE: weather for influenza, and the policy stringency index and multi-country
+training for COVID-19. These results suggest that the ODE's main benefit in this setup is a
+model-implied transmission curve that readers can inspect. That curve is stable across training
+seeds and follows known events (the Omicron wave, influenza and dengue seasons), but it is not an
+early-warning signal beyond season and recent trend, and its association with lockdown stringency
+reflects governments responding to epidemics rather than a measured policy effect. As benchmarks,
+the neural ODE's error relative to a naive forecast (0.76, 0.78 and 0.72) is 42--62\% below that of
+the same compartmental models refitted at every origin and close to the Chronos and TimesFM
+foundation models, and adding it to an ensemble with them lowers error by about 3\%. The
+conclusions hold with a simulated one-week reporting delay.
 \end{abstract}
 
 \section{Introduction}
